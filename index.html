@@ -108,7 +108,7 @@
       #controls {margin:12px 0} #controls select {width:122px}
       #side .switches input {width:16px;height:16px}
       #sideSettings summary {display:none}
-      #refresh {background:#264b4e;color:white;border-color:#5b7777}
+      #refresh {background:var(--cey);color:white;border-color:var(--suede)}
       .content {margin-left:246px;min-width:0}
       .content > header {position:relative;margin:0;width:100%;max-width:none;border-radius:0;
         background:#fff;border-bottom:1px solid var(--line);color:var(--ink);flex-direction:row;
@@ -169,7 +169,7 @@
       .landscape {position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(158deg,#112f39 8%,#205257 66%,#508c80);color:#fff;padding:clamp(30px,5vw,86px);display:flex;flex-direction:column}
       .identity {display:flex;align-items:center;gap:12px;font-weight:650;font-size:20px;letter-spacing:-.04em}
       .identity .brandmark {width:38px;height:38px;padding:8px;background:#cff4df;border-radius:11px}
-      .scene {position:absolute;z-index:-1;inset:auto 0 0;width:100%;height:47%;pointer-events:none}
+      .scene {position:absolute;z-index:0;inset:auto 0 0;width:100%;height:47%;pointer-events:none}
       .entry-pane {display:grid;place-items:center;padding:clamp(32px,5vw,88px)}
       .entry-form {width:min(100%,390px);animation:entry-in .32s ease-out}
       .entry-form h1 {font-size:clamp(30px,3vw,45px);line-height:1.07;letter-spacing:-.055em;margin:0 0 12px}
@@ -255,9 +255,88 @@
       .source-row small {display:block}
       #side {overflow-y:auto}
       @media(max-width:760px){#scenarios button{flex:1 1 43%}.lab{padding:16px}.source-row{flex-wrap:wrap}.lab .row button{font-size:14px}.entry-form{margin-top:-6vh}}
+      /* Forest artwork and palette from the original campus illustration. */
+      :root {
+        --night:#121f0d; --cey:#30401c; --basil:#526531; --suede:#758850;
+        --plaza:#98a973; --grape:#b9c798; --kiwi:#dce7be;
+        --ink:var(--night); --muted:#546149; --line:#d9e0ce; --light:#f0f4e7;
+      }
+      body {background:#f6f8ef}
+      .forest {position:absolute;inset:0;width:100%;height:100%}
+      .landscape {background:var(--plaza)}
+      .scene.sky {top:0;bottom:auto;height:auto;aspect-ratio:760/340}
+      .scene.route {height:34%;filter:drop-shadow(0 2px 3px #121f0d)}
+      .landing-bar {background:linear-gradient(#121f0da8,transparent);color:white}
+      #sceneToggle,#side {background:var(--night)}
+      #sceneToggle:hover,#side .links a:hover {background:var(--cey)}
+      .entry-pane {padding-bottom:clamp(80px,18vh,220px)}
+      .entry-form {
+        text-align:center;background:#16250ecd;border-color:#e5edcb66;
+        box-shadow:0 18px 68px #121f0d40;backdrop-filter:blur(15px);
+      }
+      .entry-form h1 {color:white;font-size:clamp(28px,3vw,36px);letter-spacing:-.04em}
+      .entry-form p,.entry-form .privacy {color:#ecf1df}
+      #guestEntry,.workspace-title .action {background:var(--kiwi);color:var(--night);border:0;border-radius:30px}
+      #guestEntry:hover,.workspace-title .action:hover {background:#eff7d7}
+      h1,h2,#routingReport th,#labContext,#home {color:var(--cey)}
+      #side {background:linear-gradient(155deg,#2c3d1c,var(--night));color:#f4f7e9}
+      #side nav {border-color:#75885080}
+      #side .links a[aria-current],#avatar,.brandmark {background:var(--kiwi);color:var(--night)}
+      .tools,.try,.guide-list .i {background:#e9efdc;color:var(--cey)}
+      .workspace-title {position:relative;isolation:isolate;overflow:hidden;border-radius:18px;
+        padding:clamp(22px,3vw,36px);background:var(--cey);min-height:158px}
+      .workspace-title .forest {width:66%;left:auto;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 75%)}
+      .workspace-title h1 {color:white;font-size:clamp(26px,3vw,36px);text-shadow:0 2px 8px #121f0d88}
+      #overviewContext {color:#f4f8df}
+      .summary-grid div {border-radius:14px;border-top:4px solid #8ea375}
+      .summary-grid div:nth-child(2) {border-top-color:#ce994b}
+      .summary-grid div:last-child {border-top-color:#42836a}
+      .summary-grid strong {margin-top:6px;color:var(--cey)}
+      .try .row {gap:10px}
+      .try button {text-align:left;flex:1 1 145px;min-height:54px;border:1px solid #cad6b8;border-radius:10px}
+      .try button:hover,#scenarios button:hover {border-color:var(--basil);box-shadow:0 3px 9px #30401c20}
+      .try .action {min-height:54px;border-radius:10px}
+      #scenarios {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px}
+      #scenarios button {text-align:left;display:flex;gap:10px;align-items:center;padding:12px;
+        line-height:1.3;border-radius:12px;border-color:var(--line)}
+      #scenarios svg {pointer-events:none;width:32px;height:32px;padding:6px;border-radius:10px;flex:none;
+        background:var(--kiwi);color:var(--cey);stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+      #scenarios button:nth-child(3n+2) svg {background:#fae7c6;color:#804411}
+      #scenarios button:nth-child(3n) svg {background:#dcebe8;color:#205957}
+      #scenarios [aria-pressed=true],#advance {background:var(--cey);border-color:var(--cey);color:white}
+      .lab {border-top-color:var(--suede)}
+      #labGoal {margin-bottom:18px}
+      #steps li {position:relative;border:0}
+      #steps li:not(:last-child)::after {content:"";position:absolute;top:43px;bottom:-13px;left:14px;width:2px;background:var(--line)}
+      #steps li.done::after {background:var(--suede);transform-origin:top;animation:connect .4s ease-out}
+      #steps .done:before {background:var(--cey);color:white;animation:check-in .35s ease-out}
+      #steps .done + .muted:before,#steps .muted:first-child:before {background:var(--kiwi);color:var(--night);outline:2px solid var(--suede)}
+      #outcome.good:not(:empty) {background:#eaf2db;color:var(--cey)}
+      @keyframes connect {from{transform:scaleY(0)}}
+      @keyframes check-in {from{transform:scale(.65);opacity:.3}}
+      @media(max-width:600px){
+        .scene.route {height:26%;width:130%;left:-15%}
+        .scene.sky {width:130%;left:-43%;top:9%}
+        #scenarios {grid-template-columns:repeat(2,minmax(0,1fr))}
+        #scenarios button {font-size:13px;padding:10px 7px;gap:6px;overflow-wrap:anywhere}
+        .try button,.try .action {flex:1 1 100%}
+        .workspace-title .forest {opacity:.58}
+      }
     </style>
   </head>
   <body>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs><g id="forest">
+<rect width="1440" height="810" fill="#98A973"/>
+<path fill="#526531" d="M0 300L130 150 200 210 330 30 450 190 560 90 700 260 850 60 960 170 1010 20 1150 230 1270 120 1440 280V810H0z"/>
+<path fill="#DCE7BE" d="M330 30l60 80-35-15-20 35-22-30-38 24zM850 60l55 58-32-10-18 30-20-34-30 16zM1010 20l48 72-30-14-16 28-18-32-24 18zM560 90l48 58-28-8-20 24-14-28-24 10z"/>
+<path fill="#30401C" d="M0 470Q220 340 470 450T900 470T1440 420V810H0z"/>
+<path fill="#30401C" d="M620 460l15 70h-31zM649 430l22 100h-44zM678 470l13 60h-26zM707 445l19 85h-37zM736 460l15 70h-31zM765 430l22 100h-44zM794 470l13 60h-26zM823 445l19 85h-37zM852 460l15 70h-31zM881 430l22 100h-44zM910 470l13 60h-26zM939 445l19 85h-37zM968 460l15 70h-31zM997 430l22 100h-44zM1026 470l13 60h-26zM1055 445l19 85h-37zM1084 460l15 70h-31zM1113 430l22 100h-44zM1142 470l13 60h-26zM1171 445l19 85h-37zM1200 460l15 70h-31zM1229 430l22 100h-44zM1258 470l13 60h-26zM1287 445l19 85h-37zM1316 460l15 70h-31zM1345 430l22 100h-44zM1374 470l13 60h-26zM1403 445l19 85h-37zM1432 460l15 70h-31zM1461 430l22 100h-44z"/>
+<path fill="#121F0D" d="M10 300l92 420h-185zM44 390l73 330h-145zM78 160l123 560h-246zM112 420l66 300h-132zM146 340l84 380h-167zM180 300l92 420h-185zM214 390l73 330h-145zM248 160l123 560h-246zM282 420l66 300h-132zM316 340l84 380h-167zM350 300l92 420h-185zM0 670l29 130h-57zM33 610l42 190h-84zM66 690l24 110h-48zM99 640l35 160h-70zM132 670l29 130h-57zM165 610l42 190h-84zM198 690l24 110h-48zM231 640l35 160h-70zM264 670l29 130h-57zM297 610l42 190h-84zM330 690l24 110h-48zM363 640l35 160h-70zM396 670l29 130h-57zM429 610l42 190h-84zM462 690l24 110h-48zM495 640l35 160h-70zM528 670l29 130h-57zM561 610l42 190h-84zM594 690l24 110h-48zM627 640l35 160h-70zM660 670l29 130h-57zM693 610l42 190h-84zM726 690l24 110h-48zM759 640l35 160h-70zM792 670l29 130h-57zM825 610l42 190h-84zM858 690l24 110h-48zM891 640l35 160h-70zM924 670l29 130h-57zM957 610l42 190h-84zM990 690l24 110h-48zM1023 640l35 160h-70zM1056 670l29 130h-57zM1089 610l42 190h-84zM1122 690l24 110h-48zM1155 640l35 160h-70zM1188 670l29 130h-57zM1221 610l42 190h-84zM1254 690l24 110h-48zM1287 640l35 160h-70zM1320 670l29 130h-57zM1353 610l42 190h-84zM1386 690l24 110h-48zM1419 640l35 160h-70zM1452 670l29 130h-57zM1485 610l42 190h-84z"/>
+<path fill="#758850" d="M760 770q220-35 680-20v18q-420-10-680 20z"/>
+<path fill="#121F0D" d="M0 760q360-50 720 10t720 0v40H0z"/>
+      </g></defs>
+    </svg>
     <div id="login">
       <div class="arrival">
         <div class="landing-bar">
@@ -265,26 +344,16 @@
           <button id="sceneToggle" type="button" aria-label="Pause landscape animation" title="Pause landscape animation"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="pause-icon" d="M7 4v12m6-12v12"/><path class="play-icon" d="m7 4 8 6-8 6z"/></svg></button>
         </div>
         <div class="landscape">
-          <svg class="scene" viewBox="0 -100 760 440" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-            <defs>
-              <linearGradient id="ridge" x2=".7" y2="1"><stop stop-color="#7faea5"/><stop offset="1" stop-color="#356a70"/></linearGradient>
-              <linearGradient id="valley" x2="0" y2="1"><stop stop-color="#377875"/><stop offset="1" stop-color="#183e48"/></linearGradient>
-              <radialGradient id="sunlight"><stop stop-color="#ffdf95" stop-opacity=".5"/><stop offset="1" stop-color="#ffdf95" stop-opacity="0"/></radialGradient>
-              <g id="pine"><path d="m0 0-7 18h3l-7 14h6l-7 14h24L5 32h6L4 18h3Z"/></g>
-            </defs>
-            <g class="sunrise"><circle cx="565" cy="83" r="75" fill="url(#sunlight)"/><circle cx="565" cy="83" r="26" fill="#ffdfa0"/></g>
+          <svg class="forest" viewBox="0 0 1440 810" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#forest"/></svg>
+          <svg class="scene sky" viewBox="0 0 760 340" aria-hidden="true">
+            <defs><radialGradient id="sunlight"><stop stop-color="#ffdf95" stop-opacity=".5"/><stop offset="1" stop-color="#ffdf95" stop-opacity="0"/></radialGradient></defs>
+            <g class="sunrise"><circle cx="650" cy="58" r="75" fill="url(#sunlight)"/><circle cx="650" cy="58" r="26" fill="#ffdfa0"/></g>
             <g class="air-current" fill="none" stroke="#c6e9df" stroke-opacity=".3" stroke-linecap="round"><path d="M82 64h68m9 0h18m225-35h54m-14 7h38M623 40h42"/></g>
-            <g fill="#cae4de" class="flock"><path d="m310 61 7 2 6-4-6 7zm19-9 5 1 4-3-4 5zm-31 17 5 1 4-2-4 4z"/></g>
-            <path fill="#58858a" d="m0 155 95-76 65 41 91-74 49 51 64-38 80 69 93-83 41 44 31-23 151 100v174H0z"/>
-            <path fill="url(#ridge)" d="m0 177 108-93 62 74L288 58l93 97 80-65 55 43L625 37l135 125v178H0z"/>
-            <path fill="#c0dbce" d="m88 102 20-18 22 26-14-6-5 5-5-11-8 9zm170-16 30-28 31 32-20-9-8 6-7-15-11 13zm331-16 36-33 31 29-18-7-10 8-11-16-13 15z"/>
-            <path fill="url(#valley)" d="M0 164q111-40 226 11t224 3q136-82 310-35v197H0z"/>
-            <g fill="none" stroke="#83b7a4" opacity=".4"><path d="M0 197q112-40 220 4t241-4q136-64 299-44M0 206q118-38 226 5t244-5q132-60 290-43"/></g>
-            <path fill="#204e54" d="M0 223q135-94 303-5t457-9v131H0z"/>
-            <path fill="#173c45" d="M0 273q140-45 278-7t222-10q132-59 260-24v108H0z"/>
-            <g fill="#12343e"><use href="#pine" transform="translate(20 182) scale(2.3)"/><use href="#pine" transform="translate(44 207) scale(1.8)"/><use href="#pine" transform="translate(67 221) scale(1.6)"/><use href="#pine" transform="translate(733 184) scale(2)"/><use href="#pine" transform="translate(700 220) scale(1.5)"/></g>
-            <g fill="none" stroke="#a9d2c4" stroke-width="2"><path d="M139 240 595 139"/><path stroke-opacity=".28" d="m139 244 456-101"/></g>
-            <g stroke="#142f38" stroke-width="3" fill="#b3d3c3"><path d="M132 260v-24l9-5 10 4v25zm452-98v-25l10-6 11 5v26z"/></g>
+            <g fill="#263519" class="flock"><path d="m310 61 7 2 6-4-6 7zm19-9 5 1 4-3-4 5zm-31 17 5 1 4-2-4 4z"/></g>
+          </svg>
+          <svg class="scene route" viewBox="0 110 760 200" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+            <g fill="none" stroke="#e6ecc4" stroke-width="2"><path d="M139 240 595 139"/><path stroke-opacity=".28" d="m139 244 456-101"/></g>
+            <g stroke="#121f0d" stroke-width="3" fill="#dce7be"><path d="M132 260v-24l9-5 10 4v25zm452-98v-25l10-6 11 5v26z"/></g>
             <g transform="translate(140 240)"><g class="ticket-car"><circle cy="-1" r="3" fill="#ffe3a6"/><path d="M0 0v6" stroke="#f1dfab" stroke-width="2"/><rect x="-12" y="5" width="24" height="16" rx="4" fill="#ffdd98" stroke="#173b42" stroke-width="2"/><path d="M-8 10h6m4 0h6" stroke="#31565a" stroke-width="4"/></g></g>
             <g fill="#eef9f4" font-family="system-ui,sans-serif" font-size="15" font-weight="600"><text x="113" y="281">Finance</text><text x="554" y="184">Registration</text></g>
           </svg>
@@ -336,17 +405,19 @@
     <div id="error" role="alert"></div>
     <main>
       <div data-page="overview">
-        <div class="workspace-title"><div><h1>Workspace overview</h1><p id="overviewContext"></p></div><a class="action" href="#/ask">New request</a></div>
-        <section class="try"><h2>Try a scenario</h2><div class="row">
-          <button data-act="payment">Payment blocked</button><button data-act="deadline">Compare deadlines</button>
-          <button data-act="cancel">Cancel a hostel room</button><a href="#/simulator" class="action">Simulate an outage →</a>
-        </div></section>
+        <div class="workspace-title">
+          <svg class="forest" viewBox="0 0 1440 810" preserveAspectRatio="xMaxYMin slice" aria-hidden="true"><use href="#forest"/></svg>
+          <div><h1>Workspace overview</h1><p id="overviewContext"></p></div><a class="action" href="#/ask">+ New request</a></div>
         <div id="snapshot" class="summary-grid"></div>
+        <section class="try"><h2>Try a sample request</h2><div class="row">
+          <button data-act="payment">Payment blocked</button><button data-act="deadline">Compare deadlines</button>
+          <button data-act="cancel">Cancel a hostel room</button><a href="#/simulator" class="action">Open simulator →</a>
+        </div></section>
         <section class="recent"><h2>Recent tickets</h2><p class="muted" id="recentNote"></p><div id="recentTickets"></div></section>
       </div>
       <div data-page="simulator" hidden>
         <h1>Unforeseen simulator</h1>
-        <p class="muted">Run real helpdesk rules on a fresh sample campus in this browser. These runs never change your tickets or send test traffic to AWS.</p>
+        <p class="muted">Choose a scenario and follow each decision. Runs stay in this browser and leave your saved tickets untouched.</p>
         <div id="scenarios" class="row" aria-label="Choose a scenario"></div>
         <section class="lab"><small id="labContext"></small><h2 id="labTitle"></h2><p id="labGoal"></p>
           <div class="row"><button id="advance" class="primary"></button><button id="finish">Run all steps</button><button id="restartLab">Restart</button></div>
@@ -466,6 +537,6 @@
     </div>
     </div>
     <dialog id="sourceDoc" class="source" aria-labelledby="sourceTitle"></dialog>
-    <script type="module" src="./app.js?v=unforeseen-1"></script>
+    <script type="module" src="./app.js?v=forest-1"></script>
   </body>
 </html>

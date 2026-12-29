@@ -728,6 +728,15 @@ document.querySelectorAll("nav a").forEach((link) => {
 });
 let lab,
   selectedScenario = 0;
+const scenarioIcons = {
+  "Office outage": "M3 21h18M5 21V4h14v17M9 8h1m4 0h1M9 12h1m4 0h1M10 21v-5h4v5",
+  "Classifier outage": "M5 5h14v14H5zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m14 0h3M2 15h3m14 0h3M12 9v3m0 3h.01",
+  "Conflicting dates": "M3 5h18v16H3zM3 10h18M8 3v4m8-4v4m-6 6 4 5m0-5-4 5",
+  "Deadline revision": "M3 12a9 9 0 1 0 3-7L3 8m0-5v5h5m4 0v5l3 2",
+  "Missing evidence": "M15 15l6 6M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M7 10h6",
+  "Wrong assignment": "M3 7h17l-4-4m4 4-4 4M21 17H4l4-4m-4 4 4 4",
+  "Request surge": "M3 20V4m0 16h18M6 15l5-6 4 3 6-8m-6 0h6v6",
+};
 function resetLab(index = selectedScenario) {
   selectedScenario = index;
   lab = experiment(index, state.campus);
@@ -739,6 +748,7 @@ function resetLab(index = selectedScenario) {
         '" data-index="' +
         i +
         '">' +
+        `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${scenarioIcons[item.name] || ""}"/></svg>` +
         esc(item.name) +
         "</button>",
     )

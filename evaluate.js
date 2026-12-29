@@ -1,4 +1,4 @@
-import { predict } from "./classifier.js";
+import { predict, keywordBaseline } from "./classifier.js";
 
 // Synthetic evaluation prompts, separate from the training corpus.
 const prompts = {
@@ -71,32 +71,90 @@ const prompts = {
     "The cafeteria is closed",
   ],
 };
-// Preserve the original routing baseline for comparison.
-function baseline(text) {
-  const payment = /\b(fee|fees|paid|payment|debited|charged)\b/i.test(text);
-  const reg = /\b(registration|registrar|enrolment|enrollment)\b/i.test(text);
-  if (
-    /\b(eligib\w*|disciplin\w*|financial aid|grade|approve|refund approval)\b/i.test(
-      text,
-    )
-  )
-    return "unclear";
-  if (payment && reg)
-    return /debit|paid|charged|payment/i.test(text) && /block/i.test(text)
-      ? "payment"
-      : "unclear";
-  return payment ? "payment" : reg ? "registration" : "unclear";
+// Additional synthetic cases are reported separately from the original 60.
+const challenge = {
+  payment: [
+    "bank deducted my tuition twice",
+    "the fee receipt never came",
+    "charged twice for the same semester",
+    "payment went through but registration is blocked",
+    "tuition txn faild",
+    "paisa cut gaya, payment pending",
+  ],
+  registration: [
+    "can't drop either of my courses",
+    "where did my modules go",
+    "can't enrol due to a clash",
+    "my class section disappeared",
+    "subject change nahi ho raha",
+    "I can't regster this semester",
+  ],
+  housing: [
+    "accommodation allotment pls help",
+    "is my dorm assignment done",
+    "need a roommate switch",
+    "water leak at residence hall",
+    "hostel room nahi mila",
+    "key lost for my room",
+  ],
+  unclear: [
+    "payment made and registration is not blocked",
+    "will my scholarship be approved",
+    "why did my grades change",
+    "lost my laptop",
+    "my grades and hostel fees look off",
+    "help please!",
+  ],
+};
+
+export function evaluate(set, classify) {
+  const errors = [];
+  const classes = Object.keys(set);
+  const confusion = Object.fromEntries(
+    classes.map((k) => [k, Object.fromEntries(classes.map((v) => [v, 0]))]),
+  );
+  let total = 0,
+    correct = 0,
+    wrongOffice = 0,
+    deferred = 0,
+    assigned = 0;
+  for (const [expected, rows] of Object.entries(set)) {
+    for (const text of rows) {
+      const { issue } = classify(text);
+      total++;
+      confusion[expected][issue]++;
+      if (issue !== "unclear") assigned++;
+      if (issue === expected) correct++;
+      else {
+        if (issue === "unclear") deferred++;
+        else wrongOffice++;
+        errors.push({ text, expected, issue });
+      }
+    }
+  }
+  return { total, correct, assigned, wrongOffice, deferred, confusion, errors };
 }
-let total = 0,
-  correct = 0,
-  original = 0;
-for (const [expected, rows] of Object.entries(prompts)) {
-  for (const text of rows) {
-    total++;
-    const { issue } = predict(text);
-    if (issue === expected) correct++;
-    else console.log({ text, expected, issue });
-    if (baseline(text) === expected) original++;
+export function comparison() {
+  return Object.entries({ Original: prompts, Challenge: challenge }).flatMap(
+    ([name, set]) =>
+      [
+        ["Keyword overlap", keywordBaseline],
+        ["TF-IDF", predict],
+      ].map(([method, score]) => ({ name, method, ...evaluate(set, score) })),
+  );
+}
+if (import.meta.main) {
+  const rows = comparison();
+  if (process.argv.includes("--json")) console.log(JSON.stringify(rows));
+  else {
+    console.log(
+      "Synthetic routing only · same training vocabulary, labels and policy rules",
+    );
+    console.table(rows.map(({ confusion, errors, ...metrics }) => metrics));
+    for (const row of rows) {
+      console.log(row.name, row.method, "· expected rows, predicted columns");
+      console.table(row.confusion);
+      console.table(row.errors);
+    }
   }
 }
-console.log({ total, correct, original });

@@ -2,7 +2,7 @@ AWSTemplateFormatVersion: '2010-09-09'
 Parameters:
   Origins:
     Type: CommaDelimitedList
-    Default: https://maniksinghal27.github.io,https://campusassist.vian1.tech
+    Default: https://maniksinghal27.github.io,https://campusassist.vian1.tech,https://campusassist-vian.vercel.app
 Resources:
   Workspaces:
     Type: AWS::DynamoDB::Table

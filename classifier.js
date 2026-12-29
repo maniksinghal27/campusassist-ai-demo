@@ -38,11 +38,22 @@ const examples = {
     "hostel room unavailable",
   ],
 };
+// Normalize common course and accommodation plurals for both scoring methods.
+const singular = {
+  modules: "module",
+  rooms: "room",
+  sections: "section",
+  subjects: "subject",
+  courses: "course",
+  fees: "fee",
+  classes: "class",
+};
 const tokens = (text) =>
   text
     .toLowerCase()
     .match(/[a-z]+/g)
-    ?.filter(
+    ?.map((word) => (Object.hasOwn(singular, word) ? singular[word] : word))
+    .filter(
       (word) =>
         !/^(a|an|the|i|is|my|of|in|to|from|for|where|or|was|when|still|but|not|on|please|can|me|this|it|date)$/.test(
           word,
@@ -71,10 +82,16 @@ const centers = Object.entries(examples).map(([issue, rows]) => [
   vector(rows.join(" ")),
 ]);
 
-export function predict(text) {
+function classify(text, keyword) {
   const query = vector(text);
   const ranked = centers
     .map(([issue, center]) => {
+      // Count distinct vocabulary matches without TF or IDF weighting.
+      if (keyword)
+        return {
+          issue,
+          score: [...query.keys()].filter((word) => center.has(word)).length,
+        };
       let score = 0;
       for (const [word, value] of query)
         score += value * (center.get(word) ?? 0);
@@ -95,19 +112,27 @@ export function predict(text) {
     /debit|paid|charged|payment/i.test(text) &&
     /block/i.test(text) &&
     !/\b(not|never|no longer|isn't)\s+(?:still )?blocked/i.test(text);
-  let issue = best.score >= 0.16 && margin >= 0.07 ? best.issue : "unclear";
+  const accepted = keyword ? margin > 0 : best.score >= 0.16 && margin >= 0.07;
+  let issue = accepted ? best.issue : "unclear";
   if (mixed) issue = transfer ? "payment" : "unclear";
   if (sensitive) issue = "unclear";
   return {
     issue,
     candidate: best.issue,
-    similarity: +best.score.toFixed(3),
+    ...(keyword
+      ? { matches: best.score }
+      : { similarity: +best.score.toFixed(3) }),
     rule: sensitive
       ? "Staff decision"
       : mixed
         ? "Payment and registration policy"
         : issue === "unclear"
           ? "Insufficient evidence"
-          : "Model prediction",
+          : keyword
+            ? "Keyword overlap"
+            : "Model prediction",
   };
 }
+
+export const predict = (text) => classify(text, false);
+export const keywordBaseline = (text) => classify(text, true);

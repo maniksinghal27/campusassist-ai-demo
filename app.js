@@ -606,7 +606,7 @@ function go(name) {
   else location.hash = "#/" + name;
 }
 function route() {
-  const signedIn = Boolean(user);
+  const signedIn = Boolean(user) && location.hash.startsWith("#/") && location.hash !== "#/welcome";
   $("login").hidden = signedIn;
   $("app").hidden = !signedIn;
   if (!signedIn) return;
@@ -616,18 +616,27 @@ function route() {
   $("account").textContent = "Demo workspace";
   $("avatar").textContent = id[0];
 }
+function enterWorkspace(name) {
+  user = name;
+  const store = $("remember").checked ? localStorage : sessionStorage;
+  const other = $("remember").checked ? sessionStorage : localStorage;
+  other.removeItem(userKey);
+  store.setItem(userKey, user);
+  $("signinError").textContent = $("email").value = "";
+  go(pages.some(p => "#/" + p.dataset.page === location.hash) ? location.hash.slice(2) : "overview");
+  route();
+}
 $("signin").onsubmit = (e) => {
   e.preventDefault();
-  user = $("displayName").value.trim() || "Guest";
-  ($("remember").checked ? localStorage : sessionStorage).setItem(
-    userKey,
-    user,
-  );
-  $("displayName").value = "";
-  history.replaceState(null, "", location.pathname);
-  route();
-  scrollTo({ top: 0, behavior: "instant" });
+  const address = $("email").value.trim();
+  if (!/^[^\s@]+@gmail\.com$/i.test(address)) {
+    $("signinError").textContent = "Enter a sample Gmail address or continue as a guest.";
+    $("email").focus();
+    return;
+  }
+  enterWorkspace(address);
 };
+$("guestEntry").onclick = () => enterWorkspace("Guest");
 $("logout").onclick = () => {
   sessionStorage.removeItem(userKey);
   localStorage.removeItem(userKey);

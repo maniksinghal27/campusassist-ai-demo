@@ -1,8 +1,8 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Parameters:
-  Origin:
-    Type: String
-    Default: https://maniksinghal27.github.io
+  Origins:
+    Type: CommaDelimitedList
+    Default: https://maniksinghal27.github.io,https://campusassist.vian1.tech
 Resources:
   Workspaces:
     Type: AWS::DynamoDB::Table
@@ -44,7 +44,7 @@ Resources:
       Environment:
         Variables:
           TABLE: !Ref Workspaces
-          ORIGIN: !Ref Origin
+          ORIGIN: !Join [",", !Ref Origins]
       Code:
         ZipFile: |
           __BUNDLE__
@@ -54,7 +54,7 @@ Resources:
       Name: campusassist-judge-demo
       ProtocolType: HTTP
       CorsConfiguration:
-        AllowOrigins: [!Ref Origin]
+        AllowOrigins: !Ref Origins
         AllowMethods: [GET, POST, OPTIONS]
         AllowHeaders: [authorization, content-type]
         MaxAge: 600

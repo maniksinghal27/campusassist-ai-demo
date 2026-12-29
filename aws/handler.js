@@ -19,7 +19,7 @@ export async function handler(event) {
   const campus = rawPath.split("/")[2];
   const token = headers.authorization ?? "";
   if (
-    headers.origin !== process.env.ORIGIN ||
+    !process.env.ORIGIN.split(",").includes(headers.origin) ||
     !/^Bearer [0-9a-f]{64}$/.test(token)
   )
     return fail(403, "Demo session required");

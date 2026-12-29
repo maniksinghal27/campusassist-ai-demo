@@ -448,7 +448,7 @@ async function sync(cmd, select) {
     if (receipt?.id) {
       pending = null;
       $("question").value = "";
-      location.hash = "#/ticket";
+      go("ticket");
     }
     render();
   } catch (error) {
@@ -543,7 +543,7 @@ document.addEventListener("click", (e) => {
   if (action === "lookup")
     return sync(null, $("lookup").value.trim().toUpperCase());
   if (action === "inspect") {
-    location.hash = "#/ticket";
+    go("ticket");
     return sync(null, b.dataset.id);
   }
   const t = current.cases[current.selected];
@@ -560,17 +560,32 @@ const userKey = "campusassist.user";
 const gmail = /^(?!.*\.\.)[a-z0-9][a-z0-9.]{4,28}[a-z0-9]@gmail\.com$/i;
 let user =
   sessionStorage.getItem(userKey) ?? localStorage.getItem(userKey) ?? "";
+const pages = [...document.querySelectorAll("[data-page]")];
+function highlight() {
+  // The current section is the last one whose top has passed under the account bar.
+  const open =
+    pages.findLast((p) => p.getBoundingClientRect().top <= 120) ?? pages[0];
+  for (const link of document.querySelectorAll("nav a"))
+    link.toggleAttribute(
+      "aria-current",
+      link.hash === "#/" + open.dataset.page,
+    );
+}
+function scrollToPage() {
+  pages.find((p) => "#/" + p.dataset.page === location.hash)?.scrollIntoView();
+  highlight();
+}
+// Following the same link twice fires no hashchange, so scroll directly.
+function go(name) {
+  if (location.hash === "#/" + name) scrollToPage();
+  else location.hash = "#/" + name;
+}
 function route() {
   const signedIn = gmail.test(user);
   $("login").hidden = signedIn;
   $("app").hidden = !signedIn;
   if (!signedIn) return;
-  const pages = [...document.querySelectorAll("[data-page]")];
-  const name = location.hash.slice(2);
-  const open = pages.some((p) => p.dataset.page === name) ? name : "ask";
-  for (const p of pages) p.hidden = p.dataset.page !== open;
-  for (const link of document.querySelectorAll("nav a"))
-    link.toggleAttribute("aria-current", link.hash === "#/" + open);
+  scrollToPage();
   const id = user.split("@")[0];
   $("welcome").textContent = "Welcome, " + id;
   $("account").textContent = user;
@@ -590,8 +605,9 @@ $("signin").onsubmit = (e) => {
     user,
   );
   $("signinError").textContent = $("email").value = "";
-  location.hash = "#/ask";
+  history.replaceState(null, "", location.pathname);
   route();
+  scrollTo({ top: 0, behavior: "instant" });
 };
 $("logout").onclick = () => {
   sessionStorage.removeItem(userKey);
@@ -604,10 +620,17 @@ $("search").onsubmit = (e) => {
   e.preventDefault();
   const id = $("query").value.trim().toUpperCase();
   if (!id || busy) return;
-  location.hash = "#/ticket";
+  go("ticket");
   sync(null, id);
 };
 addEventListener("hashchange", route);
+addEventListener("scroll", highlight, { passive: true });
+document.querySelectorAll("nav a").forEach((link) => {
+  link.onclick = (e) => {
+    e.preventDefault();
+    go(link.hash.slice(2));
+  };
+});
 route();
 $("storage").textContent =
   (server ? "Shared SQLite database" : "IndexedDB · this browser only") +

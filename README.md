@@ -1,6 +1,6 @@
 # CampusAssist AI
 
-[Open the interactive prototype](https://maniksinghal27.github.io/campusassist-ai-demo/).
+[Open the interactive prototype](https://campusassist.vian1.tech/).
 
 CampusAssist AI routes student requests to campus offices and answers deadline questions from approved sample notices.
 

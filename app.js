@@ -204,7 +204,7 @@ function render() {
     : "<option>No tickets yet</option>";
   $("picker").value = s.selected;
   $("ticket").innerHTML = ticket(s, t);
-  $("staff").innerHTML = isStaff() ? staffHTML(s) : "";
+  staffPages(s);
   $("auditTitle").textContent = s.campus + " · " + s.audit.length + " events";
   $("events").innerHTML =
     s.audit
@@ -263,10 +263,18 @@ function render() {
       )
       .join("");
 }
-function staffHTML(s) {
-  let flags = Object.values(s.cases).filter(attention);
+function staffOnly(title) {
   return (
-    "<section><h2>Supervisor console</h2><p>Review after two attempts, 15 seconds pending, or a disputed assignment.</p>" +
+    "<section><h2>" +
+    title +
+    '</h2><p class="muted">This page is for staff. Set Workspace to Staff view in the top bar.</p></section>'
+  );
+}
+function staffPages(s) {
+  let flags = Object.values(s.cases).filter(attention);
+  $("console").innerHTML = !isStaff()
+    ? staffOnly("Supervisor console")
+    : "<section><h2>Supervisor console</h2><p>Review after two attempts, 15 seconds pending, or a disputed assignment.</p>" +
     flags
       .map(
         (t) =>
@@ -281,14 +289,18 @@ function staffHTML(s) {
       .join("") +
     (flags.length ? "" : '<p class="muted">No flagged assignments.</p>') +
     (s.selected
-      ? '<label>Correct selected ticket <select id="newOwner">' +
+      ? '<label>Correct ticket ' +
+        esc(s.selected) +
+        ' <select id="newOwner">' +
         Object.values(s.route)
           .map((v) => "<option>" + v + "</option>")
           .join("") +
         '</select></label> <input id="reason" maxlength="200" placeholder="Reason for correction" aria-label="Reason for correction">' +
         button("correct", "Correct route")
       : "") +
-    "</section><section><h2>Approved notices</h2><p>Demo date: 7 January 2027. Publish an updated first-year deadline or introduce a second current notice.</p>" +
+    "</section>";
+  $("notices").innerHTML =
+    "<section><h2>Approved notices</h2><p>Demo date: 7 January 2027.</p>" +
     s.notices
       .map(
         (n) =>
@@ -305,9 +317,14 @@ function staffHTML(s) {
           "</p>",
       )
       .join("") +
-    button("revision", "Publish revision") +
-    button("conflict", "Add conflicting notice") +
-    '</section><section><h2>Reminder suggestions</h2><p>Suggestions only. Staff review reminders before any contact. Select the demo student for new requests and manage opt-in below.</p><select id="student">' +
+    (isStaff()
+      ? button("revision", "Publish revision") +
+        button("conflict", "Add conflicting notice")
+      : "") +
+    "</section>";
+  $("reminders").innerHTML = !isStaff()
+    ? staffOnly("Reminder suggestions")
+    : '<section><h2>Reminder suggestions</h2><p>Suggestions only. Staff review reminders before any contact. Select the demo student for new requests and manage opt-in below.</p><select id="student">' +
     s.students
       .map(
         (p, i) =>
@@ -333,8 +350,7 @@ function staffHTML(s) {
         s.suggestions.map((v) => "<li>" + esc(v) + "</li>").join("") +
         "</ul>" +
         (s.suggestions.length ? "" : "No eligible suggestions.")) +
-    "</section>"
-  );
+    "</section>";
 }
 
 // Pages mode serializes read-modify-write across tabs in a single IndexedDB transaction.
@@ -409,7 +425,7 @@ async function sync(cmd, select) {
   if (busy) return;
   busy = true;
   document.querySelector("main").inert = true;
-  document.querySelector("header").inert = true;
+  document.querySelector("#controls").inert = true;
   document.querySelector(".switches").inert = true;
   const campus = state.campus;
   try {
@@ -432,6 +448,7 @@ async function sync(cmd, select) {
     if (receipt?.id) {
       pending = null;
       $("question").value = "";
+      location.hash = "#/ticket";
     }
     render();
   } catch (error) {
@@ -446,7 +463,7 @@ async function sync(cmd, select) {
       error.message + " · Refresh to check saved tickets.";
   } finally {
     busy = false;
-    for (const sel of ["main", "header"])
+    for (const sel of ["main", "#controls"])
       document.querySelector(sel).inert = !current;
     document.querySelector(".switches").inert = false;
     $("ai").disabled = $("office").disabled = !current;
@@ -487,9 +504,6 @@ $("role").onchange = (e) => {
   render();
 };
 $("picker").onchange = (e) => sync(null, e.target.value);
-$("help").onclick = () => {
-  $("guide").open = !$("guide").open;
-};
 $("refresh").onclick = () => sync();
 $("reset").hidden = server;
 $("reset").onclick = () => {
@@ -528,7 +542,10 @@ document.addEventListener("click", (e) => {
   }
   if (action === "lookup")
     return sync(null, $("lookup").value.trim().toUpperCase());
-  if (action === "inspect") return sync(null, b.dataset.id);
+  if (action === "inspect") {
+    location.hash = "#/ticket";
+    return sync(null, b.dataset.id);
+  }
   const t = current.cases[current.selected];
   sync({
     action,
@@ -538,6 +555,60 @@ document.addEventListener("click", (e) => {
     owner: $("newOwner")?.value,
   });
 });
+// Sign-in only checks the address format. It does not verify the Google account.
+const userKey = "campusassist.user";
+const gmail = /^(?!.*\.\.)[a-z0-9][a-z0-9.]{4,28}[a-z0-9]@gmail\.com$/i;
+let user =
+  sessionStorage.getItem(userKey) ?? localStorage.getItem(userKey) ?? "";
+function route() {
+  const signedIn = gmail.test(user);
+  $("login").hidden = signedIn;
+  $("app").hidden = !signedIn;
+  if (!signedIn) return;
+  const pages = [...document.querySelectorAll("[data-page]")];
+  const name = location.hash.slice(2);
+  const open = pages.some((p) => p.dataset.page === name) ? name : "ask";
+  for (const p of pages) p.hidden = p.dataset.page !== open;
+  for (const link of document.querySelectorAll("nav a"))
+    link.toggleAttribute("aria-current", link.hash === "#/" + open);
+  const id = user.split("@")[0];
+  $("welcome").textContent = "Welcome, " + id;
+  $("account").textContent = user;
+  $("avatar").textContent = id[0];
+}
+$("signin").onsubmit = (e) => {
+  e.preventDefault();
+  const email = $("email").value.trim().toLowerCase();
+  if (!gmail.test(email)) {
+    $("signinError").textContent =
+      "Enter a valid Google address, like name@gmail.com.";
+    return $("email").focus();
+  }
+  user = email;
+  ($("remember").checked ? localStorage : sessionStorage).setItem(
+    userKey,
+    user,
+  );
+  $("signinError").textContent = $("email").value = "";
+  location.hash = "#/ask";
+  route();
+};
+$("logout").onclick = () => {
+  sessionStorage.removeItem(userKey);
+  localStorage.removeItem(userKey);
+  user = "";
+  history.replaceState(null, "", location.pathname);
+  route();
+};
+$("search").onsubmit = (e) => {
+  e.preventDefault();
+  const id = $("query").value.trim().toUpperCase();
+  if (!id || busy) return;
+  location.hash = "#/ticket";
+  sync(null, id);
+};
+addEventListener("hashchange", route);
+route();
 $("storage").textContent =
   (server ? "Shared SQLite database" : "IndexedDB · this browser only") +
   " · Demo data only. Do not enter personal information.";

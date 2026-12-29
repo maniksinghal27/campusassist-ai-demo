@@ -4,7 +4,9 @@
 
 CampusAssist AI routes student requests to campus offices and answers deadline questions from approved sample notices.
 
-The online demo saves tickets in your browser. To share tickets across browsers on the same computer, run the SQLite version locally.
+The online demo uses AWS Lambda and DynamoDB. Each browser has its own demo workspace. Campus data expires seven days after the last change. Use sample data only.
+
+The local version uses SQLite and shares tickets across browsers on the same computer. Load test results are from the local API.
 
 ## Run locally
 

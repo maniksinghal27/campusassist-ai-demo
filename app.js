@@ -2,7 +2,11 @@ import { apply, attention, campuses, intake, seed } from "./domain.js";
 const $ = (id) => document.getElementById(id);
 const server = document.documentElement.dataset.storage === "sqlite";
 const hosted =
-  !server && location.origin === "https://maniksinghal27.github.io";
+  !server &&
+  [
+    "https://maniksinghal27.github.io",
+    "https://campusassist.vian1.tech",
+  ].includes(location.origin);
 const endpoint = "https://eun9ol5bgg.execute-api.ap-south-1.amazonaws.com";
 let session;
 

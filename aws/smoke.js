@@ -6,9 +6,9 @@ import { setTimeout as wait } from "node:timers/promises";
 const url = "https://eun9ol5bgg.execute-api.ap-south-1.amazonaws.com/api/";
 const session = () => "Bearer " + randomBytes(32).toString("hex");
 const token = session();
+const origin = process.env.DEMO_ORIGIN ?? "https://maniksinghal27.github.io";
 async function call(cmd, auth = token, status = 200, campus = "VIT-A") {
   await wait(250);
-  const origin = "https://maniksinghal27.github.io";
   const res = await fetch(url + campus, {
     method: cmd ? "POST" : "GET",
     headers: {
@@ -23,6 +23,11 @@ async function call(cmd, auth = token, status = 200, campus = "VIT-A") {
   assert.equal(res.headers.get("access-control-allow-origin"), origin);
   return result;
 }
+const denied = await fetch(url + "VIT-A", {
+  headers: { origin: origin + ".example.org", authorization: token },
+});
+assert.equal(denied.status, 403);
+assert.equal(denied.headers.has("access-control-allow-origin"), false);
 await call(undefined, "", 403);
 const cmd = {
   action: "submit",

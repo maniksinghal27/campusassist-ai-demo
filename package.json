@@ -1,0 +1,14 @@
+{
+  "name": "campusassist",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "load": "node load.js",
+    "evaluate": "node evaluate.js"
+  }
+}

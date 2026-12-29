@@ -1,0 +1,34 @@
+{
+  "node": "v24.19.0",
+  "platform": "darwin arm64",
+  "runs": [
+    {
+      "mode": "paced",
+      "count": 3000,
+      "errors": 0,
+      "unique": 3000,
+      "stored": 3000,
+      "verified": 3000,
+      "elapsedMs": 14996,
+      "rps": 200,
+      "p50": 2,
+      "p95": 2,
+      "p99": 3,
+      "under2s": 3000
+    },
+    {
+      "mode": "burst",
+      "count": 3000,
+      "errors": 0,
+      "unique": 3000,
+      "stored": 3000,
+      "verified": 3000,
+      "elapsedMs": 327,
+      "rps": 9175,
+      "p50": 201,
+      "p95": 315,
+      "p99": 325,
+      "under2s": 3000
+    }
+  ]
+}

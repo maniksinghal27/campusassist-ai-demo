@@ -1,108 +1,380 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"><title>CampusAssist AI · Helpdesk</title>
-<style>
-:root{--ink:#183632;--muted:#546c67;--line:#d6dfd9;--green:#155a46;--light:#eef5ef;--paper:#fbfcf9}*{box-sizing:border-box}body{margin:0;background:#f1f3ee;color:var(--ink);font:15px/1.5 system-ui,sans-serif}header{background:#133c34;color:white;padding:18px max(4vw,20px);display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}header strong{font:700 25px Georgia,serif}header label{font-size:13px}button,select,input,textarea{font:inherit}button,select,input:not([type=checkbox]),textarea{border:1px solid #a9bbb2;border-radius:6px;padding:8px 12px;background:white;color:var(--ink)}button{cursor:pointer;font-weight:600}button:hover{background:#e7f1ea}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #db9d44;outline-offset:2px}button.primary{background:var(--green);color:white;border-color:var(--green)}button:disabled{opacity:.55;cursor:default}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.switches{background:#e4ebe3;padding:10px max(4vw,20px);font-size:13px;gap:20px}input[type=checkbox]{accent-color:var(--green)}main{max-width:1450px;margin:auto;padding:24px 4vw;display:grid;grid-template-columns:minmax(0,2.2fr) minmax(255px,1fr);gap:20px}section,aside,details.help{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin-bottom:14px}h1,h2,h3,p{margin:0 0 9px}h1{font:normal clamp(30px,4vw,46px)/1.1 Georgia,serif}h2{font:normal 25px/1.2 Georgia,serif}h3{font-size:15px}small,.muted{color:var(--muted)}aside{position:sticky;top:14px;align-self:start}#events{max-height:64vh;overflow:auto}.event{border-top:1px solid var(--line);padding:9px 0;font-size:13px;overflow-wrap:anywhere}.event small{display:block}.badge{background:#dfede3;color:#204c37;border-radius:15px;padding:3px 9px;font-size:12px;font-weight:700}textarea{width:100%;resize:vertical;margin:5px 0}.box,blockquote{background:var(--light);border-left:3px solid #5c896d;padding:12px;margin:10px 0}ol{padding-left:22px}summary{cursor:pointer;font-weight:650}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:12px 0}.metrics div{background:var(--light);padding:10px;border-radius:7px}.metrics strong,.metrics small{display:block}.good{color:#14643c}.bad,#error{color:#8b241e}footer{padding:14px 4vw 24px;color:var(--muted)}[hidden]{display:none!important}#error:not(:empty){background:#ffebdb;padding:12px}select{max-width:100%}.history{max-height:230px;overflow:auto}.intro{margin:10px 0 18px}input[type=text]{max-width:100%}@media(max-width:820px){main{grid-template-columns:1fr}aside{position:static}section,aside{padding:16px}}
-</style></head><body>
-<header><strong>CampusAssist AI</strong><div class="row"><label>Campus <select id="campus"><option>VIT-A</option><option>VIT-B</option></select></label><label>Workspace <select id="role"><option>Student view</option><option>Staff view</option></select></label></div></header>
-<div class="row switches"><label><input type="checkbox" id="ai"> AI provider offline</label><label><input type="checkbox" id="office"> Receiving office offline</label><label><input type="checkbox" id="burst"> Burst load</label><button id="help">How to demo</button></div><div id="error" role="alert"></div>
-<main><div><div class="intro"><h1 id="heading">Student helpdesk</h1></div>
-<details class="help" id="guide"><summary>How to demo</summary><ol><li>Choose <b>Payment blocked</b>. Switch to Staff view, disconnect the receiving office, verify payment and watch retries. Reconnect and accept delivery. Check the ticket history.</li><li>Choose <b>Registration deadline</b> and select a cohort. In Staff view, publish a revision or add a conflicting notice. Try the question again. Switch campus to compare dates.</li><li>Turn the AI provider offline to try local evidence or staff triage. Run the load test and restart the worker. In Staff view, run the opt-in reminder batch.</li></ol></details>
-<section><h2>Ask the helpdesk</h2><div class="row"><button data-act="payment">Payment blocked</button><button data-act="deadline">Registration deadline</button></div><form id="intake"><label for="question">Your question</label><textarea id="question" rows="2" required maxlength="1200" placeholder="What do you need help with?"></textarea><div class="row"><label id="sourceWrap">Received at <select id="source"><option>counter</option><option>email</option><option>WhatsApp</option></select></label><button class="primary">Submit request</button></div></form></section>
-<section><h2>Ticket status</h2><p class="muted" id="count"></p><select id="picker" aria-label="Recent tickets"></select> <input type="text" id="lookup" aria-label="Ticket number" placeholder="C-001" size="9"><button data-act="lookup">Find ticket</button><div id="ticket"></div></section>
-<div id="staff"></div><section><h2>Load test</h2><p class="muted">One run models 3,000 simultaneous sessions, with one ticket per session. Receipt times come from a simulated queue. The browser saves the batch in one transaction.</p><div class="row"><button data-act="load">Simulate 3,000 sessions</button><button data-act="restart">Worker restart</button></div><div id="metrics"></div></section>
-</div><aside><h2>Audit log</h2><p id="auditTitle" class="muted"></p><div id="events"></div><button data-act="more">Show older entries</button></aside></main>
-<footer><div class="row"><span>Staff retain all eligibility, academic, aid and discipline decisions.</span><button id="reset">Reset demo</button></div></footer>
-<script>
-'use strict';
-const $=id=>document.getElementById(id), key='campusassist.offline.v1', day='2027-01-07';
-const campuses=['VIT-A','VIT-B'], people=[['Mira','first-year'],['Dev','returning'],['Isha','first-year']];
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const now=()=>Date.now(), button=(act,label)=>'<button data-act="'+act+'">'+label+'</button>';
-function notice(c,id,audience,date,topic='registration'){return {id,campus:c,title:topic==='registration'?'Course registration deadline':'Hostel application window',office:topic==='registration'?'Registrar':'Housing',audience,date,topic,effective:id==='N2'?'2027-01-06':'2027-01-01',validUntil:'2027-01-31',version:1,passage:passage(topic,audience,date)}}
-function passage(topic,cohort,date){return (topic==='registration'?'Course registration':'Hostel applications')+' for '+cohort+' students closes on '+Number(date.slice(-2))+' January 2027.'}
-function seed(c){let n=c==='VIT-A'?10:14;return {campus:c,notices:[notice(c,'N1','returning','2027-01-'+n),notice(c,'N2','first-year','2027-01-'+(n+2)),notice(c,'H1','all','2027-01-10','hostel')],route:{payment:'Finance',registration:'Registration',unclear:'General Helpdesk'},cases:{},receipts:[],audit:[],cache:{},selected:'',switches:{ai:false,office:false,burst:false},students:people.map(([name,cohort],i)=>({name,cohort,opt:i!==2,topics:[i===1?'registration':'hostel']})),student:0,suggestions:null,hits:0,calls:0,lastRun:null,seq:0}}
-function initial(){return {campus:campuses[0],role:'Student view',sites:Object.fromEntries(campuses.map(c=>[c,seed(c)]))}}
-let state=JSON.parse(localStorage.getItem(key)||'null')||initial(),limit=18;
-const site=()=>state.sites[state.campus],isStaff=()=>state.role==='Staff view',actor=()=>isStaff()?'Staff':site().students[site().student].name;
-function audit(s,action,id='',who=actor()){s.audit.push([now(),s.campus,who,action,id])}
-function save(fn){try{fn();localStorage.setItem(key,JSON.stringify(state));$('error').textContent='';render();return true}catch(e){state=JSON.parse(localStorage.getItem(key)||'null')||initial();render();$('error').textContent='Change could not be saved. '+e.message;return false}}
-function history(s,t,msg,who=t.channel==='load'?'Load worker':actor()){t.history.push([now(),msg]);t.version++;audit(s,msg,t.id,who)}
-function allocate(s,text,channel){const id='C-'+String(++s.seq).padStart(3,'0');let t={id,campus:s.campus,text,issue:'intake',owner:'General Helpdesk',status:'Received',next:'Review request',version:1,history:[[now(),'Request saved']],channel,student:s.student};s.cases[id]=t;s.receipts.push(id);return t}
-function route(s,t,issue){t.issue=issue;t.owner=s.route[s.switches.ai?'unclear':issue];t.status=t.owner==='Finance'?'student claim pending Finance verification':'Awaiting staff review';t.next=t.owner==='Finance'?'Verify reported payment':'Review the original request';history(s,t,'Assigned to '+t.owner)}
-function classify(text){
- const payment=/\b(fee|fees|paid|payment|debited|charged)\b/i.test(text);
- const reg=/\b(registration|registrar|enrolment|enrollment)\b/i.test(text);
- if(/\b(eligib\w*|disciplin\w*|financial aid|grade|approve|refund approval)\b/i.test(text))return 'unclear';
- if(payment&&reg)return /debit|paid|charged|payment/i.test(text)&&/block/i.test(text)?'payment':'unclear';
- return payment?'payment':reg?'registration':'unclear'
-}
-function submit(text){text=text.trim();if(!text)return;let id;const s=site();if(!save(()=>{let t=allocate(s,text,isStaff()?$('source').value:'web');id=t.id;s.selected=id;audit(s,'Receipt issued',id)}))return;
- save(()=>{const t=s.cases[id];let topic=/hostel/i.test(text)?'hostel':'registration';
- if(/deadline|when|closing date|closes/i.test(text)&&/registr|hostel/i.test(text)&&!/block|debit|my payment|eligible|eligibility|disciplin|approve|financial aid|grade/i.test(text)){t.topic=topic;t.issue='information';s.students[s.student].topics=[...new Set([...s.students[s.student].topics,topic])];if(topic==='registration'){t.status='Which cohort applies?';t.next='Choose your cohort';history(s,t,'Requested cohort')}else answer(s,t,'all')}
- else{if(!s.switches.ai)s.calls++;route(s,t,classify(text))}});$('question').value=''
-}
-function eligible(s,t,cohort){return s.notices.filter(n=>n.campus===s.campus&&n.topic===t.topic&&(n.audience===cohort||n.audience==='all')&&n.effective<=day&&n.validUntil>=day)}
-function answer(s,t,cohort){let docs=eligible(s,t,cohort);t.cohort=cohort;t.issue='information';t.owner='General Helpdesk';t.evidence=docs.map(n=>({id:n.id,v:n.version}));t.mode='';if(!docs.length||new Set(docs.map(n=>n.date)).size>1){t.status=docs.length?'Conflicting notices':'No current evidence';t.next='Send to registrar';history(s,t,t.status);return}
- let cacheKey=JSON.stringify([t.text.toLowerCase().trim(),cohort,docs.map(n=>[n.id,n.version])]);let hit=s.cache[cacheKey];if(hit)s.hits++;else if(!s.switches.ai)s.calls++;
- s.cache[cacheKey]={campus:s.campus,refs:t.evidence,date:docs[0].date};t.mode=s.switches.ai?'Verified fallback':hit?'Cached answer':'Verified answer';t.status='Answered';t.next='Read the supporting notice';history(s,t,t.mode+' · '+cohort)}
-function revise(s,conflict){let n=s.notices.find(n=>n.id==='N2');if(conflict){if(s.notices.some(n=>n.id==='N3'))return;s.notices.push(notice(s.campus,'N3','first-year','2027-01-25'))}else{n.version++;n.date='2027-01-'+String(10+((Number(n.date.slice(-2))-9)%14));n.passage=passage(n.topic,n.audience,n.date)}
- for(const [k,v] of Object.entries(s.cache))if(v.refs.some(r=>r.id==='N2'))delete s.cache[k];
- audit(s,conflict?'Published conflicting notice N3':'Published N2 version '+n.version);
- for(const t of Object.values(s.cases))if(t.issue==='information'&&t.topic==='registration'&&t.cohort==='first-year')answer(s,t,t.cohort);
- s.suggestions=null}
-function tick(s){for(const t of Object.values(s.cases)){let x=t.transfer;if(!x||x.stage!=='queued'||x.due>now())continue;x.attempts++;if(s.switches.office){x.due=now()+Math.min(15000,1500*x.attempts);history(s,t,'Delivery attempt '+x.attempts+' failed; '+t.owner+' retains ownership','Worker')}else{x.stage='delivered';t.status='Waiting for Registration to accept';t.next='Registration to accept delivery';history(s,t,'Delivered '+x.id,'Worker');x.expected=t.version}}}
-function transfer(s,t){if(t.owner!=='Finance'||t.transfer)return;t.transfer={id:s.campus+'/'+t.id+'/'+t.version,stage:'queued',attempts:0,start:now(),due:now()};t.status='Transfer queued';t.next='Deliver to Registration';history(s,t,'Finance verified payment and requested transfer');tick(s)}
-function accept(s,t,seen){let x=t.transfer;if(!x||x.stage!=='delivered'||s.switches.office||t.version!==seen||x.expected!==seen)return;x.stage='accepted';t.owner='Registration';t.status='Accepted by Registration';t.next='investigate the block';history(s,t,'Accepted '+x.id)}
-function attention(t){let x=t.transfer;return t.disputed||(x&&['queued','delivered'].includes(x.stage)&&(x.attempts>=2||now()-x.start>15000))}
-function runBatch(s){s.suggestions=[];for(const p of s.students.filter(p=>p.opt)){for(const topic of p.topics){let ns=eligible(s,{topic},p.cohort);if(!ns.length||new Set(ns.map(n=>n.date)).size!==1)continue;let days=(Date.parse(ns[0].date)-Date.parse(day))/86400000;if(days>=0&&days<=7)s.suggestions.push(p.name+' ('+p.cohort+') · '+ns[0].title+' closes in '+days+' days · '+ns[0].id)}}audit(s,'Ran reminder batch')}
-function load(s){
- let fast=0,hitsBefore=s.hits,callsBefore=s.calls;
- for(let i=0;i<3000;i++){
-  const routine=i%4===0, payment=i%4===1;
-  const text=routine?'When is the registration deadline?':payment?'Fee debited; registration blocked.':'Please review my request.';
-  const t=allocate(s,text,'load');
-  if(routine){
-   t.topic='registration';answer(s,t,'returning');
-  }else{
-   if(!s.switches.ai)s.calls++;
-   route(s,t,payment?'payment':'unclear');
-  }
-  audit(s,'Synthetic receipt issued',t.id,'Load worker');
-  if(90+((i*37)%2050)<2000)fast++;
- }
- s.lastRun={count:3000,fast,hits:s.hits-hitsBefore,calls:s.calls-callsBefore};audit(s,'Completed 3,000-session simulated burst')
-}
-function checks(s){let cs=Object.values(s.cases),accepted=cs.flatMap(t=>t.history.filter(h=>h[1].startsWith('Accepted ')).map(h=>h[1]));return [['Ownerless tickets',cs.filter(t=>!t.owner).length],['Duplicate completed transfers',accepted.length-new Set(accepted).size],['Cross-campus records in this workspace',cs.filter(t=>t.campus!==s.campus).length+s.audit.filter(a=>a[1]!==s.campus).length+[...s.notices,...Object.values(s.cache)].filter(n=>n.campus!==s.campus).length],['Receipts missing a saved case',s.receipts.filter(id=>!s.cases[id]).length]]}
-function ticket(s,t){if(!t)return '<p class="muted">Your saved receipt and next step will appear here.</p>';let x=t.transfer;let html='<div class="box"><b>'+esc(t.id)+'</b> · <span class="badge">'+esc(t.owner)+'</span><br>'+esc(t.status)+'<br>Next step: '+esc(t.next)+'</div><p>'+esc(t.text)+'</p>';
- if(t.status==='Which cohort applies?'||t.status==='Answered'&&t.topic==='registration')html+='<div class="row">'+button('first-year','First-year')+button('returning','Returning')+'</div>';
- if(t.evidence&&t.issue==='information'){html+='<h3>'+esc(t.status==='Answered'&&s.switches.ai?'Verified fallback':t.mode||t.status)+'</h3>';for(const r of t.evidence){let n=s.notices.find(n=>n.id===r.id&&n.version===r.v);if(n)html+='<blockquote><b>'+esc(n.date)+'</b><br>“'+esc(n.passage)+'”<br><small>'+esc(n.id)+' · '+esc(n.title)+' · '+esc(n.office)+' · effective '+esc(n.effective)+' · v'+n.version+'</small></blockquote>'}if(t.next==='Send to registrar')html+=button('registrar','Send to registrar')}
- if(x)html+='<p>Transfer '+esc(x.id)+' · '+esc(x.stage)+' · attempts '+x.attempts+'</p>';
- if(isStaff()){if(t.owner==='Finance'&&!x)html+=button('transfer','Verify payment and request transfer');if(x?.stage==='delivered')html+='<button data-act="accept" data-version="'+t.version+'" '+(s.switches.office?'disabled':'')+'>Accept delivery</button>';if(!t.disputed)html+=button('dispute','Dispute assignment')}
- return html+'<details open><summary>Case history · v'+t.version+'</summary><ol class="history">'+t.history.slice(-80).map(h=>'<li><small>'+new Date(h[0]).toLocaleTimeString()+'</small> '+esc(h[1])+'</li>').join('')+'</ol></details>'}
-function render(){let s=site(),t=s.cases[s.selected];$('campus').value=s.campus;$('role').value=state.role;for(let k of ['ai','office','burst'])$(k).checked=s.switches[k];$('heading').textContent=isStaff()?'Staff workspace':'Student helpdesk';$('sourceWrap').hidden=!isStaff();$('count').textContent=s.receipts.length+' saved receipts · '+s.campus;
- let ids=s.receipts.slice(-30).reverse();if(t&&!ids.includes(t.id))ids.unshift(t.id);$('picker').innerHTML=ids.length?ids.map(id=>'<option>'+esc(id)+'</option>').join(''):'<option>No tickets yet</option>';$('picker').value=s.selected;$('ticket').innerHTML=ticket(s,t);
- $('staff').innerHTML=isStaff()?staffHTML(s):'';
- $('auditTitle').textContent=s.campus+' · '+s.audit.length+' events';$('events').innerHTML=s.audit.slice(-limit).reverse().map(a=>'<div class="event">'+esc(a[3])+'<small>'+new Date(a[0]).toLocaleTimeString()+' · '+esc(a[1])+' · '+esc(a[2])+' · '+esc(a[4]||'Workspace')+'</small></div>').join('')||'No activity yet.';
- const metrics=[['Receipts issued',s.receipts.length],['Under 2s · last burst',s.lastRun?(100*s.lastRun.fast/s.lastRun.count).toFixed(1)+'%':'—'],['Cached-answer hits',s.hits],['Model calls · simulated',s.calls],['Office work queue',Object.values(s.cases).filter(t=>t.issue!=='information').length],['Transfers awaiting delivery',Object.values(s.cases).filter(t=>t.transfer?.stage==='queued').length]];
- $('metrics').innerHTML='<div class="metrics">'+metrics.map(([k,v])=>'<div><strong>'+v+'</strong><small>'+k+'</small></div>').join('')+'</div>'+checks(s).map(([k,v])=>'<div class="'+(v?'bad':'good')+'">'+(v?'✕':'✓')+' '+k+': '+v+'</div>').join('')}
-function staffHTML(s){let flags=Object.values(s.cases).filter(attention);return '<section><h2>Supervisor console</h2><p>Review after two attempts, 15 seconds pending, or a disputed assignment.</p>'+flags.map(t=>'<button data-act="inspect" data-id="'+t.id+'">'+t.id+' · '+(t.disputed?'Disputed':'Pending transfer')+'</button>').join('')+(flags.length?'':'<p class="muted">No flagged assignments.</p>')+(s.selected?'<label>Correct selected ticket <select id="newOwner">'+Object.values(s.route).map(v=>'<option>'+v+'</option>').join('')+'</select></label> <input id="reason" maxlength="200" placeholder="Reason for correction" aria-label="Reason for correction">'+button('correct','Correct route'):'')+'</section><section><h2>Approved notices</h2><p>Demo date: 7 January 2027. Publish an updated first-year deadline or introduce a second current notice.</p>'+s.notices.map(n=>'<p><b>'+n.id+'</b> · '+n.title+' · '+n.audience+' · '+n.date+' · v'+n.version+'</p>').join('')+button('revision','Publish revision')+button('conflict','Add conflicting notice')+'</section><section><h2>Reminder suggestions</h2><p>Suggestions only. Staff review reminders before any contact. Select the demo student for new requests and manage opt-in below.</p><select id="student">'+s.students.map((p,i)=>'<option value="'+i+'" '+(s.student===i?'selected':'')+'>'+p.name+' · '+p.cohort+'</option>').join('')+'</select> <label><input type="checkbox" id="opt" '+(s.students[s.student].opt?'checked':'')+'> Opt in to reminders</label><div>'+button('batch','Run recommender (batch)')+'</div>'+(s.suggestions===null?'':'<ul>'+s.suggestions.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ul>'+(s.suggestions.length?'':'No eligible suggestions.'))+'</section>'}
-$('campus').onchange=e=>{const next=e.target.value;save(()=>{state.campus=next;limit=18;$('question').value='';$('lookup').value='';audit(site(),'Opened campus workspace')})};
-$('role').onchange=e=>save(()=>{state.role=e.target.value;audit(site(),'Opened '+state.role)});
-for(const k of ['ai','office','burst'])$(k).onchange=e=>save(()=>{let s=site();s.switches[k]=e.target.checked;audit(s,k+' switch '+(s.switches[k]?'on':'off'));if(k==='burst'&&s.switches.burst)load(s);if(k==='office'&&!s.switches.office){for(let t of Object.values(s.cases))if(t.transfer?.stage==='queued')t.transfer.due=now();tick(s)}});
-$('intake').onsubmit=e=>{e.preventDefault();submit($('question').value)};$('picker').onchange=e=>save(()=>{site().selected=e.target.value;audit(site(),'Viewed receipt',site().selected)});
-$('help').onclick=()=>{$('guide').open=!$('guide').open};$('reset').onclick=()=>{if(confirm('Clear demo data for both campuses?')){localStorage.removeItem(key);state=initial();$('lookup').value='';$('question').value='';limit=18;render()}};
-document.addEventListener('change',e=>{if(!isStaff())return;if(e.target.id==='student'||e.target.id==='opt')save(()=>{let s=site();if(e.target.id==='student')s.student=Number(e.target.value);else{s.students[s.student].opt=e.target.checked;s.suggestions=null}audit(s,'Updated demo student settings')})});
-document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(!b)return;let a=b.dataset.act,s=site(),t=s.cases[s.selected];if(a==='payment')return submit('My fee was debited but registration still says blocked.');if(a==='deadline')return submit('When is the registration deadline?');if(a==='more'){limit+=30;return render()}if(a==='lookup'&&!s.cases[$('lookup').value.trim().toUpperCase()]){$('error').textContent='Ticket not found in this campus.';return}
- save(()=>{switch(a){
- case 'lookup':case 'inspect':s.selected=a==='lookup'?$('lookup').value.trim().toUpperCase():b.dataset.id;audit(s,'Viewed receipt',s.selected);break;
- case 'first-year':case 'returning':answer(s,t,a);break;
- case 'registrar':t.issue='registration';t.owner='Registration';t.status='Awaiting registrar review';t.next='Resolve conflicting or missing evidence';history(s,t,'Sent to registrar');break;
- case 'transfer':transfer(s,t);break;case 'accept':accept(s,t,Number(b.dataset.version));break;
- case 'dispute':t.disputed=true;history(s,t,'Assignment disputed');if(t.transfer?.stage==='delivered')t.transfer.expected=t.version;break;
- case 'correct':{let reason=$('reason').value.trim();if(!reason)throw Error('Enter a reason for the route correction.');if(t.transfer&&t.transfer.stage!=='accepted')t.transfer.stage='cancelled';t.transfer=null;t.disputed=false;t.owner=$('newOwner').value;t.status='Assignment corrected';t.next='Review case';history(s,t,'Corrected route to '+t.owner+' · '+reason);break}
- case 'revision':revise(s,false);break;case 'conflict':revise(s,true);break;case 'batch':runBatch(s);break;case 'load':load(s);break;
- case 'restart':{let missing=s.receipts.filter(id=>!s.cases[id]).length;for(const t of Object.values(s.cases)){if(t.issue==='intake')route(s,t,classify(t.text));if(t.transfer?.stage==='queued')t.transfer.due=now()}tick(s);audit(s,'Worker restarted · reconciled '+s.receipts.length+' receipts · '+missing+' missing','', 'Worker');break}
- }})});
-setInterval(()=>{if(campuses.some(c=>Object.values(state.sites[c].cases).some(t=>t.transfer?.stage==='queued'&&t.transfer.due<=now())))save(()=>campuses.forEach(c=>tick(state.sites[c])))},900);
-render();
-</script></body></html>
+<html lang="en" data-storage="browser">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'"
+    />
+    <title>CampusAssist AI · Helpdesk</title>
+    <style>
+      :root {
+        --ink: #183632;
+        --muted: #546c67;
+        --line: #d6dfd9;
+        --green: #155a46;
+        --light: #eef5ef;
+        --paper: #fbfcf9;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f1f3ee;
+        color: var(--ink);
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      header {
+        background: #133c34;
+        color: white;
+        padding: 18px max(4vw, 20px);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      header strong {
+        font:
+          700 25px Georgia,
+          serif;
+      }
+      header label {
+        font-size: 13px;
+      }
+      button,
+      select,
+      input,
+      textarea {
+        font: inherit;
+      }
+      button,
+      select,
+      input:not([type="checkbox"]),
+      textarea {
+        border: 1px solid #a9bbb2;
+        border-radius: 6px;
+        padding: 8px 12px;
+        background: white;
+        color: var(--ink);
+      }
+      button {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      button:hover {
+        background: #e7f1ea;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid #db9d44;
+        outline-offset: 2px;
+      }
+      button.primary {
+        background: var(--green);
+        color: white;
+        border-color: var(--green);
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        flex-wrap: wrap;
+      }
+      .switches {
+        background: #e4ebe3;
+        padding: 10px max(4vw, 20px);
+        font-size: 13px;
+        gap: 20px;
+      }
+      input[type="checkbox"] {
+        accent-color: var(--green);
+      }
+      main {
+        max-width: 1450px;
+        margin: auto;
+        padding: 24px 4vw;
+        display: grid;
+        grid-template-columns: minmax(0, 2.2fr) minmax(255px, 1fr);
+        gap: 20px;
+      }
+      section,
+      aside,
+      details.help {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 20px 24px;
+        margin-bottom: 14px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0 0 9px;
+      }
+      h1 {
+        font:
+          normal clamp(30px, 4vw, 46px) / 1.1 Georgia,
+          serif;
+      }
+      h2 {
+        font:
+          normal 25px/1.2 Georgia,
+          serif;
+      }
+      h3 {
+        font-size: 15px;
+      }
+      small,
+      .muted {
+        color: var(--muted);
+      }
+      aside {
+        position: sticky;
+        top: 14px;
+        align-self: start;
+      }
+      #events {
+        max-height: 64vh;
+        overflow: auto;
+      }
+      .event {
+        border-top: 1px solid var(--line);
+        padding: 9px 0;
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+      .event small {
+        display: block;
+      }
+      .badge {
+        background: #dfede3;
+        color: #204c37;
+        border-radius: 15px;
+        padding: 3px 9px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      textarea {
+        width: 100%;
+        resize: vertical;
+        margin: 5px 0;
+      }
+      .box,
+      blockquote {
+        background: var(--light);
+        border-left: 3px solid #5c896d;
+        padding: 12px;
+        margin: 10px 0;
+      }
+      ol {
+        padding-left: 22px;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 650;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+        gap: 8px;
+        margin: 12px 0;
+      }
+      .metrics div {
+        background: var(--light);
+        padding: 10px;
+        border-radius: 7px;
+      }
+      .metrics strong,
+      .metrics small {
+        display: block;
+      }
+      .good {
+        color: #14643c;
+      }
+      .bad,
+      #error {
+        color: #8b241e;
+      }
+      footer {
+        padding: 14px 4vw 24px;
+        color: var(--muted);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #error:not(:empty) {
+        background: #ffebdb;
+        padding: 12px;
+      }
+      select {
+        max-width: 100%;
+      }
+      .history {
+        max-height: 230px;
+        overflow: auto;
+      }
+      .intro {
+        margin: 10px 0 18px;
+      }
+      input[type="text"] {
+        max-width: 100%;
+      }
+      @media (max-width: 820px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+        aside {
+          position: static;
+        }
+        section,
+        aside {
+          padding: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>CampusAssist AI</strong>
+      <div class="row">
+        <label
+          >Campus
+          <select id="campus">
+            <option>VIT-A</option>
+            <option>VIT-B</option>
+          </select></label
+        ><label
+          >Workspace
+          <select id="role">
+            <option>Student view</option>
+            <option>Staff view</option>
+          </select></label
+        >
+      </div>
+    </header>
+    <div class="row switches">
+      <label><input type="checkbox" id="ai" /> Classifier offline</label
+      ><label
+        ><input type="checkbox" id="office" /> Receiving office offline</label
+      ><button id="refresh">Refresh tickets</button
+      ><button id="help">How to demo</button>
+    </div>
+    <div id="error" role="alert"></div>
+    <main>
+      <div>
+        <div class="intro">
+          <h1 id="heading">Student helpdesk</h1>
+          <p class="muted" id="storage"></p>
+        </div>
+        <details class="help" id="guide">
+          <summary>How to demo</summary>
+          <ol>
+            <li>
+              Choose <b>Payment blocked</b>. Switch to Staff view, disconnect
+              the receiving office, verify payment and watch retries. Reconnect
+              and accept delivery. Check the ticket history.
+            </li>
+            <li>
+              Choose <b>Registration deadline</b> and select a cohort. In Staff
+              view, publish a revision or add a conflicting notice. Try the
+              question again. Switch campus to compare dates.
+            </li>
+            <li>
+              Turn the Classifier offline to try local evidence or staff triage.
+              Review measured API results and retry queued transfers. In Staff
+              view, run the opt-in reminder batch.
+            </li>
+          </ol>
+        </details>
+        <section>
+          <h2>Ask the helpdesk</h2>
+          <div class="row">
+            <button data-act="payment">Payment blocked</button
+            ><button data-act="housing">Change dorm room</button
+            ><button data-act="deadline">Registration deadline</button>
+          </div>
+          <form id="intake">
+            <label for="question">Your question</label
+            ><textarea
+              id="question"
+              rows="2"
+              required
+              maxlength="1200"
+              placeholder="What do you need help with?"
+            ></textarea>
+            <div class="row">
+              <label id="sourceWrap"
+                >Received at
+                <select id="source">
+                  <option>counter</option>
+                  <option>email</option>
+                  <option>WhatsApp</option>
+                </select></label
+              ><button class="primary">Submit request</button>
+            </div>
+          </form>
+        </section>
+        <section>
+          <h2>Ticket status</h2>
+          <p class="muted" id="count"></p>
+          <select id="picker" aria-label="Recent tickets"></select>
+          <input
+            type="text"
+            id="lookup"
+            aria-label="Ticket number"
+            placeholder="C-001"
+            size="9"
+          /><button data-act="lookup">Find ticket</button>
+          <div id="ticket"></div>
+        </section>
+        <div id="staff"></div>
+        <section>
+          <h2>Workspace health</h2>
+          <button data-act="restart">Retry queued transfers</button>
+          <div id="metrics"></div>
+        </section>
+        <section>
+          <h2>Measured API performance</h2>
+          <p class="muted">
+            Local Node + SQLite test · synthetic tickets over loopback HTTP.
+            Each run checks saved receipts against the database. Target: 95%
+            under two seconds.
+          </p>
+          <div id="report">Loading benchmark…</div>
+          <small
+            >Reproduce with <code>npm run load</code> on Node 24. Results depend
+            on hardware and exclude network travel outside this machine.</small
+          >
+        </section>
+      </div>
+      <aside>
+        <h2>Audit log</h2>
+        <p id="auditTitle" class="muted"></p>
+        <div id="events"></div>
+        <button data-act="more">Show older entries</button>
+      </aside>
+    </main>
+    <footer>
+      <div class="row">
+        <span
+          >Staff retain all eligibility, academic, aid and discipline
+          decisions.</span
+        ><button id="reset">Reset demo</button>
+      </div>
+    </footer>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

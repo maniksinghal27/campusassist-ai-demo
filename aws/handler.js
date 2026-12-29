@@ -1,4 +1,3 @@
-import { supplement } from "../notices.js";
 import {
   DynamoDBClient,
   GetItemCommand,
@@ -55,7 +54,6 @@ export async function handler(event) {
         Item && +Item.expires.N > now && cmd?.action !== "reset"
           ? JSON.parse(Item.snapshot.S)
           : seed(campus);
-      supplement(s);
       if (!write) return reply(200, { state: s });
       s.actor = cmd.staff ? "Staff" : s.students[s.student].name;
       let receipt;

@@ -1,4 +1,3 @@
-import { supplement } from "./notices.js";
 import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, readFileSync } from "node:fs";
@@ -36,7 +35,6 @@ function store(file) {
     const s = data
       ? { ...JSON.parse(data.meta), cases: {}, receipts: [], audit: [] }
       : seed(c);
-    supplement(s);
     if (full) {
       for (const { body } of rows.all(c)) {
         const t = JSON.parse(body);
@@ -109,9 +107,6 @@ export function start(file, port = 0) {
       "app.js",
       "domain.js",
       "classifier.js",
-      "notices.js",
-      "simulator.js",
-      "evaluate.js",
       "benchmark.json",
     ].map((name) => [
       "/" + name,
@@ -122,8 +117,7 @@ export function start(file, port = 0) {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Content-Type", "application/json");
     try {
-      const pathname = req.url.split("?")[0];
-      const path = pathname === "/" ? "/index.html" : pathname;
+      const path = req.url === "/" ? "/index.html" : req.url;
       if (req.method === "GET" && assets.has(path)) {
         if (path === "/index.html")
           res.setHeader("Content-Type", "text/html; charset=utf-8");

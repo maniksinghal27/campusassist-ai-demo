@@ -169,13 +169,10 @@
       .landscape {position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(158deg,#112f39 8%,#205257 66%,#508c80);color:#fff;padding:clamp(30px,5vw,86px);display:flex;flex-direction:column}
       .identity {display:flex;align-items:center;gap:12px;font-weight:650;font-size:20px;letter-spacing:-.04em}
       .identity .brandmark {width:38px;height:38px;padding:8px;background:#cff4df;border-radius:11px}
-      .arrival-copy {position:relative;margin:clamp(56px,12vh,135px) 0 clamp(220px,31vh,400px);max-width:610px}
-      #login .arrival-copy h1 {margin:0 0 20px;color:white;font:normal clamp(46px,5.15vw,83px)/1.03 Georgia,serif;letter-spacing:-.055em}
-      .arrival-copy p {max-width:37ch;color:#e1f1eb;font-size:clamp(16px,1.3vw,20px);line-height:1.55}
       .scene {position:absolute;z-index:-1;inset:auto 0 0;width:100%;height:47%;pointer-events:none}
       .entry-pane {display:grid;place-items:center;padding:clamp(32px,5vw,88px)}
       .entry-form {width:min(100%,390px);animation:entry-in .32s ease-out}
-      .entry-form h2 {font-size:clamp(30px,3vw,45px);line-height:1.07;letter-spacing:-.055em;margin:0 0 12px}
+      .entry-form h1 {font-size:clamp(30px,3vw,45px);line-height:1.07;letter-spacing:-.055em;margin:0 0 12px}
       .entry-form p {color:#4d6267;margin-bottom:24px}
       .entry-form button {width:100%;min-height:46px;border-radius:8px}
       #guestEntry {display:flex;align-items:center;justify-content:center;gap:12px;background:#165e55;color:white;border-color:#165e55}
@@ -212,7 +209,6 @@
       @media(max-width:550px){.summary-grid{gap:6px}.summary-grid div{padding:11px 8px}.summary-grid small{font-size:12px}.ticket-row{grid-template-columns:48px minmax(0,1fr);gap:8px}.ticket-row>small{grid-column:2}}
       .landscape {background:radial-gradient(ellipse at 80% 65%,#316669 0%,transparent 56%),linear-gradient(155deg,#102c38,#1e4a50)}
       .scene {height:auto;aspect-ratio:760 / 340;overflow:visible}
-      .arrival-copy {margin-bottom:clamp(220px,25vw,470px)}
       #sceneToggle {position:absolute;top:clamp(30px,5vw,86px);right:clamp(24px,4vw,60px);display:grid;place-items:center;width:36px;height:36px;border:1px solid #729695;border-radius:50%;background:#153840;color:#eef8f4;padding:8px}
       #sceneToggle:hover {background:#27545a}
       #sceneToggle svg {width:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
@@ -228,16 +224,28 @@
       .motion-paused .scene * {animation-play-state:paused}
       @media(max-width:760px){.arrival-copy{margin-bottom:clamp(112px,32vw,240px)}.scene{max-height:57%}#sceneToggle{top:22px;right:24px}}
       @media(prefers-reduced-motion:reduce){#sceneToggle{display:none}.scene *{animation:none!important}}
+      /* The landscape fills the viewport independently of the form height. */
+      .arrival {position:relative;isolation:isolate;display:flex;flex-direction:column;min-height:100svh;overflow:hidden}
+      .landscape {position:absolute;inset:0;z-index:-1;padding:0}
+      .scene {width:100%;height:100%;max-height:none;aspect-ratio:auto}
+      .landing-bar {display:flex;align-items:center;justify-content:space-between;color:#f0faf7;padding:22px clamp(20px,4vw,68px)}
+      #sceneToggle {position:static;flex:none;border-color:#aacdc8;background:#163940}
+      .entry-pane {flex:1;display:grid;place-items:center;padding:18px 22px clamp(54px,10vh,110px)}
+      .entry-form {width:min(100%,450px);padding:clamp(24px,3.3vw,46px);background:#f6fbf9f5;
+        border:1px solid #d4e4df;border-radius:20px;box-shadow:0 18px 68px #092b3445;backdrop-filter:blur(14px)}
+      .entry-form h1 {font-family:"Segoe UI",system-ui,sans-serif;color:#17343c;font-weight:650;margin-bottom:10px}
+      @media(max-width:760px){.landing-bar{padding:16px 20px}.entry-pane{padding:20px 16px 56px}.scene{height:100%;max-height:none}.entry-form h1{font-size:32px}}
     </style>
   </head>
   <body>
     <div id="login">
       <div class="arrival">
-        <div class="landscape">
+        <div class="landing-bar">
           <div class="identity"><svg class="i brandmark" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-5 9 5-9 5zM6 12v5q6 4 12 0v-5"/></svg>CampusAssist AI</div>
-          <div class="arrival-copy"><h1>Your campus<br>helpdesk.</h1><p>Find the right notice, reach the right office and follow your request from start to finish.</p></div>
           <button id="sceneToggle" type="button" aria-label="Pause landscape animation" title="Pause landscape animation"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="pause-icon" d="M7 4v12m6-12v12"/><path class="play-icon" d="m7 4 8 6-8 6z"/></svg></button>
-          <svg class="scene" viewBox="0 0 760 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        </div>
+        <div class="landscape">
+          <svg class="scene" viewBox="0 -100 760 440" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
             <defs>
               <linearGradient id="ridge" x2=".7" y2="1"><stop stop-color="#7faea5"/><stop offset="1" stop-color="#356a70"/></linearGradient>
               <linearGradient id="valley" x2="0" y2="1"><stop stop-color="#377875"/><stop offset="1" stop-color="#183e48"/></linearGradient>
@@ -263,7 +271,7 @@
         </div>
         <div class="entry-pane">
           <form id="signin" class="entry-form" novalidate>
-            <h2>Open your workspace</h2>
+            <h1>Open your workspace</h1>
             <p>Explore the helpdesk as a student or staff member.</p>
             <button type="button" id="guestEntry">Continue as guest <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
             <div class="entry-divider">or use a demo profile</div>

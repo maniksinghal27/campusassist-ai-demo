@@ -1,0 +1,534 @@
+import { apply, attention, campuses, intake, seed } from "./domain.js";
+const $ = (id) => document.getElementById(id);
+const server = document.documentElement.dataset.storage === "sqlite";
+let state = { campus: campuses[0], role: "Student view" },
+  current,
+  limit = 18;
+const site = () => current,
+  isStaff = () => state.role === "Staff view";
+const esc = (v) =>
+  String(v ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const now = () => Date.now(),
+  button = (act, label) =>
+    '<button data-act="' + act + '">' + label + "</button>";
+function checks(s) {
+  let cs = Object.values(s.cases),
+    accepted = cs.flatMap((t) =>
+      t.history.filter((h) => h[1].startsWith("Accepted ")).map((h) => h[1]),
+    );
+  return [
+    ["Ownerless tickets", cs.filter((t) => !t.owner).length],
+    ["Duplicate completed transfers", accepted.length - new Set(accepted).size],
+    [
+      "Cross-campus records in this workspace",
+      cs.filter((t) => t.campus !== s.campus).length +
+        s.audit.filter((a) => a[1] !== s.campus).length +
+        [...s.notices, ...Object.values(s.cache)].filter(
+          (n) => n.campus !== s.campus,
+        ).length,
+    ],
+    [
+      "Receipts missing a saved case",
+      s.receipts.filter((id) => !s.cases[id]).length,
+    ],
+  ];
+}
+function ticket(s, t) {
+  if (!t)
+    return '<p class="muted">Your saved receipt and next step will appear here.</p>';
+  let x = t.transfer;
+  let html =
+    '<div class="box"><b>' +
+    esc(t.id) +
+    '</b> · <span class="badge">' +
+    esc(t.owner) +
+    "</span><br>" +
+    esc(t.status) +
+    "<br>Next step: " +
+    esc(t.next) +
+    "</div><p>" +
+    esc(t.text) +
+    "</p>";
+  if (t.prediction) {
+    const p = t.prediction;
+    html +=
+      '<p class="muted">TF-IDF classifier · ' +
+      esc(p.rule) +
+      "<br>Closest topic: " +
+      esc(p.candidate) +
+      " · cosine similarity " +
+      esc(p.similarity) +
+      "</p>";
+  }
+  if (
+    t.status === "Which cohort applies?" ||
+    (t.status === "Answered" && t.topic === "registration")
+  )
+    html +=
+      '<div class="row">' +
+      button("first-year", "First-year") +
+      button("returning", "Returning") +
+      "</div>";
+  if (t.evidence) {
+    html +=
+      "<h3>" +
+      esc(
+        t.status === "Answered" && s.switches.ai
+          ? "Verified fallback"
+          : t.mode || t.status,
+      ) +
+      "</h3>";
+    for (const r of t.evidence) {
+      let n = s.notices.find((n) => n.id === r.id && n.version === r.v);
+      if (n)
+        html +=
+          "<blockquote><b>" +
+          esc(n.date) +
+          "</b><br>“" +
+          esc(n.passage) +
+          "”<br><small>" +
+          esc(n.id) +
+          " · " +
+          esc(n.title) +
+          " · " +
+          esc(n.office) +
+          " · effective " +
+          esc(n.effective) +
+          " · v" +
+          n.version +
+          "</small></blockquote>";
+    }
+    if (t.next === "Send to registrar")
+      html += button("registrar", "Send to registrar");
+  }
+  if (x)
+    html +=
+      "<p>Transfer " +
+      esc(x.id) +
+      " · " +
+      esc(x.stage) +
+      " · attempts " +
+      x.attempts +
+      "</p>";
+  if (isStaff()) {
+    if (t.owner === "Finance" && !x)
+      html += button("transfer", "Verify payment and request transfer");
+    if (x?.stage === "delivered")
+      html +=
+        '<button data-act="accept" data-version="' +
+        t.version +
+        '" ' +
+        (s.switches.office ? "disabled" : "") +
+        ">Accept delivery</button>";
+    if (!t.disputed) html += button("dispute", "Dispute assignment");
+  }
+  return (
+    html +
+    "<details open><summary>Case history · v" +
+    t.version +
+    '</summary><ol class="history">' +
+    t.history
+      .slice(-80)
+      .map(
+        (h) =>
+          "<li><small>" +
+          new Date(h[0]).toLocaleTimeString() +
+          "</small> " +
+          esc(h[1]) +
+          "</li>",
+      )
+      .join("") +
+    "</ol></details>"
+  );
+}
+function render() {
+  let s = site(),
+    t = s.cases[s.selected];
+  $("campus").value = s.campus;
+  $("role").value = state.role;
+  for (let k of ["ai", "office"]) $(k).checked = s.switches[k];
+  $("heading").textContent = isStaff() ? "Staff workspace" : "Student helpdesk";
+  $("sourceWrap").hidden = !isStaff();
+  $("count").textContent = s.receipts.length + " saved receipts · " + s.campus;
+  let ids = s.receipts.slice(-30).reverse();
+  if (t && !ids.includes(t.id)) ids.unshift(t.id);
+  $("picker").innerHTML = ids.length
+    ? ids.map((id) => "<option>" + esc(id) + "</option>").join("")
+    : "<option>No tickets yet</option>";
+  $("picker").value = s.selected;
+  $("ticket").innerHTML = ticket(s, t);
+  $("staff").innerHTML = isStaff() ? staffHTML(s) : "";
+  $("auditTitle").textContent = s.campus + " · " + s.audit.length + " events";
+  $("events").innerHTML =
+    s.audit
+      .slice(-limit)
+      .reverse()
+      .map(
+        (a) =>
+          '<div class="event">' +
+          esc(a[3]) +
+          "<small>" +
+          new Date(a[0]).toLocaleTimeString() +
+          " · " +
+          esc(a[1]) +
+          " · " +
+          esc(a[2]) +
+          " · " +
+          esc(a[4] || "Workspace") +
+          "</small></div>",
+      )
+      .join("") || "No activity yet.";
+  const metrics = [
+    ["Receipts issued", s.receipts.length],
+    ["Cached-answer hits", s.hits],
+    ["ML classifications", s.calls],
+    [
+      "Office work queue",
+      Object.values(s.cases).filter((t) => t.issue !== "information").length,
+    ],
+    [
+      "Transfers awaiting delivery",
+      Object.values(s.cases).filter((t) => t.transfer?.stage === "queued")
+        .length,
+    ],
+  ];
+  $("metrics").innerHTML =
+    '<div class="metrics">' +
+    metrics
+      .map(
+        ([k, v]) =>
+          "<div><strong>" + v + "</strong><small>" + k + "</small></div>",
+      )
+      .join("") +
+    "</div>" +
+    checks(s)
+      .map(
+        ([k, v]) =>
+          '<div class="' +
+          (v ? "bad" : "good") +
+          '">' +
+          (v ? "✕" : "✓") +
+          " " +
+          k +
+          ": " +
+          v +
+          "</div>",
+      )
+      .join("");
+}
+function staffHTML(s) {
+  let flags = Object.values(s.cases).filter(attention);
+  return (
+    "<section><h2>Supervisor console</h2><p>Review after two attempts, 15 seconds pending, or a disputed assignment.</p>" +
+    flags
+      .map(
+        (t) =>
+          '<button data-act="inspect" data-id="' +
+          t.id +
+          '">' +
+          t.id +
+          " · " +
+          (t.disputed ? "Disputed" : "Pending transfer") +
+          "</button>",
+      )
+      .join("") +
+    (flags.length ? "" : '<p class="muted">No flagged assignments.</p>') +
+    (s.selected
+      ? '<label>Correct selected ticket <select id="newOwner">' +
+        Object.values(s.route)
+          .map((v) => "<option>" + v + "</option>")
+          .join("") +
+        '</select></label> <input id="reason" maxlength="200" placeholder="Reason for correction" aria-label="Reason for correction">' +
+        button("correct", "Correct route")
+      : "") +
+    "</section><section><h2>Approved notices</h2><p>Demo date: 7 January 2027. Publish an updated first-year deadline or introduce a second current notice.</p>" +
+    s.notices
+      .map(
+        (n) =>
+          "<p><b>" +
+          n.id +
+          "</b> · " +
+          n.title +
+          " · " +
+          n.audience +
+          " · " +
+          n.date +
+          " · v" +
+          n.version +
+          "</p>",
+      )
+      .join("") +
+    button("revision", "Publish revision") +
+    button("conflict", "Add conflicting notice") +
+    '</section><section><h2>Reminder suggestions</h2><p>Suggestions only. Staff review reminders before any contact. Select the demo student for new requests and manage opt-in below.</p><select id="student">' +
+    s.students
+      .map(
+        (p, i) =>
+          '<option value="' +
+          i +
+          '" ' +
+          (s.student === i ? "selected" : "") +
+          ">" +
+          p.name +
+          " · " +
+          p.cohort +
+          "</option>",
+      )
+      .join("") +
+    '</select> <label><input type="checkbox" id="opt" ' +
+    (s.students[s.student].opt ? "checked" : "") +
+    "> Opt in to reminders</label><div>" +
+    button("batch", "Run recommender (batch)") +
+    "</div>" +
+    (s.suggestions === null
+      ? ""
+      : "<ul>" +
+        s.suggestions.map((v) => "<li>" + esc(v) + "</li>").join("") +
+        "</ul>" +
+        (s.suggestions.length ? "" : "No eligible suggestions.")) +
+    "</section>"
+  );
+}
+
+// Pages mode serializes read-modify-write across tabs in a single IndexedDB transaction.
+function openLocal() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open("campusassist.tickets", 1);
+    req.onupgradeneeded = () => {
+      const store = req.result.createObjectStore("sites");
+      const old = JSON.parse(
+        localStorage.getItem("campusassist.offline.v1") || "null",
+      );
+      for (const c of campuses) {
+        const s = old?.sites[c] ?? seed(c);
+        s.route.housing = "Housing";
+        store.put(s, c);
+      }
+    };
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => resolve(req.result);
+  });
+}
+let db;
+function local(c, cmd) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("sites", cmd ? "readwrite" : "readonly");
+    const store = tx.objectStore("sites");
+    const req = store.get(c);
+    let s, receipt;
+    tx.oncomplete = () => resolve({ s, receipt });
+    tx.onabort = () => reject(tx.error ?? Error("Storage unavailable"));
+    req.onsuccess = () => {
+      try {
+        s = req.result;
+        if (!cmd) return;
+        s.actor = cmd.staff ? "Staff" : s.students[s.student].name;
+        if (cmd.action === "submit") {
+          receipt =
+            Object.values(s.cases).find((t) => t.key === cmd.key) ??
+            intake(s, cmd);
+        } else if (cmd.action === "reset") {
+          for (const campus of campuses) store.put(seed(campus), campus);
+          s = seed(c);
+        } else apply(s, cmd);
+        store.put(s, c);
+      } catch (error) {
+        reject(error);
+        tx.abort();
+      }
+    };
+  });
+}
+
+async function api(c, cmd) {
+  const res = await fetch(
+    "./api/" + c,
+    cmd
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(cmd),
+        }
+      : {},
+  );
+  const data = await res.json();
+  if (!res.ok) throw Error(data.error || "Request failed");
+  return data;
+}
+
+let busy = false,
+  pending;
+async function sync(cmd, select) {
+  if (busy) return;
+  busy = true;
+  document.querySelector("main").inert = true;
+  document.querySelector("header").inert = true;
+  document.querySelector(".switches").inert = true;
+  const campus = state.campus;
+  try {
+    if (cmd) cmd.staff = isStaff();
+    let receipt, s;
+    if (server) {
+      if (cmd) receipt = await api(campus, cmd);
+      s = await api(campus);
+    } else ({ s, receipt } = await local(campus, cmd));
+    const previous = current?.campus === campus ? current.selected : null;
+    const id = receipt?.id ?? select ?? previous;
+    s.selected = Object.hasOwn(s.cases, id) ? id : (s.receipts.at(-1) ?? "");
+    current = s;
+    $("error").textContent =
+      select && !s.cases[select] ? "Ticket not found in this campus." : "";
+    if (receipt?.id) {
+      pending = null;
+      $("question").value = "";
+    }
+    render();
+  } catch (error) {
+    if (current) {
+      state.campus = current.campus;
+      render();
+    }
+    $("error").textContent =
+      error.message + " · Refresh to check saved tickets.";
+  } finally {
+    busy = false;
+    for (const sel of ["main", "header", ".switches"])
+      document.querySelector(sel).inert = !current;
+  }
+}
+
+function submit(text) {
+  text = text.trim();
+  if (!text || busy) return;
+  const channel = isStaff() ? $("source").value : "web";
+  if (
+    pending?.text !== text ||
+    pending.channel !== channel ||
+    pending.campus !== state.campus
+  ) {
+    pending = {
+      action: "submit",
+      key: crypto.randomUUID(),
+      text,
+      channel,
+      campus: state.campus,
+    };
+  }
+  sync(pending);
+}
+$("intake").onsubmit = (e) => {
+  e.preventDefault();
+  submit($("question").value);
+};
+$("campus").onchange = (e) => {
+  state.campus = e.target.value;
+  limit = 18;
+  $("question").value = $("lookup").value = "";
+  sync();
+};
+$("role").onchange = (e) => {
+  state.role = e.target.value;
+  render();
+};
+$("picker").onchange = (e) => sync(null, e.target.value);
+$("help").onclick = () => {
+  $("guide").open = !$("guide").open;
+};
+$("refresh").onclick = () => sync();
+$("reset").hidden = server;
+$("reset").onclick = () => {
+  if (!busy && confirm("Clear local demo tickets for both campuses?")) {
+    $("lookup").value = $("question").value = "";
+    sync({ action: "reset" });
+  }
+};
+document.addEventListener("change", (e) => {
+  const action = e.target.id;
+  if (["ai", "office", "student", "opt"].includes(action))
+    sync({
+      action,
+      value: action === "student" ? Number(e.target.value) : e.target.checked,
+    });
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  const action = b.dataset.act;
+  if (action === "housing") return submit("Can I switch my dorm room?");
+  if (action === "payment")
+    return submit("My fee was debited but registration still says blocked.");
+  if (action === "deadline")
+    return submit("When is the registration deadline?");
+  if (action === "more") {
+    limit += 30;
+    return render();
+  }
+  if (action === "lookup")
+    return sync(null, $("lookup").value.trim().toUpperCase());
+  if (action === "inspect") return sync(null, b.dataset.id);
+  const t = current.cases[current.selected];
+  sync({
+    action,
+    id: t?.id,
+    version: t?.version,
+    reason: $("reason")?.value,
+    owner: $("newOwner")?.value,
+  });
+});
+$("storage").textContent =
+  (server ? "Shared SQLite database" : "IndexedDB · this browser only") +
+  " · Demo data only. Do not enter personal information.";
+try {
+  if (!server) db = await openLocal();
+  await sync();
+  setInterval(() => {
+    if (
+      current &&
+      !busy &&
+      Object.values(current.cases).some(
+        (t) => t.transfer?.stage === "queued" && t.transfer.due <= now(),
+      )
+    )
+      sync({ action: "tick" });
+  }, 900);
+} catch (error) {
+  $("error").textContent = "Storage unavailable. " + error.message;
+}
+
+try {
+  const report = await (await fetch("./benchmark.json")).json();
+  $("report").innerHTML = report.runs
+    .map(
+      (r) =>
+        "<h3>" +
+        (r.mode === "burst"
+          ? "3,000 concurrent submissions · warm connections"
+          : "200 requests/s for 15 seconds") +
+        '</h3><div class="metrics">' +
+        [
+          [r.p95 + " ms", "P95 receipt"],
+          [r.verified + "/" + r.count, "Verified tickets"],
+          [r.errors, "HTTP or request errors"],
+          [((100 * r.under2s) / r.count).toFixed(1) + "%", "Under 2 seconds"],
+        ]
+          .map(
+            ([value, label]) =>
+              "<div><strong>" +
+              esc(value) +
+              "</strong><small>" +
+              label +
+              "</small></div>",
+          )
+          .join("") +
+        "</div>",
+    )
+    .join("");
+} catch {
+  $("report").textContent = "Benchmark results unavailable.";
+}

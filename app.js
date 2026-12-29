@@ -188,9 +188,30 @@ function ticket(s, t) {
     "</ol></details>"
   );
 }
+function renderOverview(s) {
+  const cases = Object.values(s.cases);
+  const pending = cases.filter(t => ["delivered", "queued"].includes(t.transfer?.stage));
+  const answered = cases.filter(t => t.status === "Answered");
+  $("overviewContext").textContent = s.campus + " / " + state.role;
+  $("snapshot").innerHTML = [["Saved tickets", cases.length], ["Pending transfers", pending.length], ["Answered requests", answered.length]]
+    .map(([name, count]) => "<div><small>" + name + "</small><strong>" + count + "</strong></div>").join("");
+  const recent = s.receipts.slice(-6).reverse().map(id => s.cases[id]).filter(Boolean);
+  $("recentNote").textContent = recent.length ? "Latest submissions for " + s.campus : "";
+  $("recentTickets").innerHTML = recent.map(t => '<button class="ticket-row" data-act="inspect" data-id="'+esc(t.id)+'"><b>'+esc(t.id)+'</b><span>'+esc(t.text)+'<small>'+esc(t.status)+'</small></span><small>'+esc(t.owner)+'</small></button>').join("") ||
+    '<p class="empty">No tickets yet. <a href="#/ask">Send a request</a> to track its progress here.</p>';
+}
+function connection(mode, label) {
+  $("connection").dataset.state = mode;
+  $("connection").textContent = label;
+}
+function markSynced() {
+  connection("ready", hosted ? "Cloud connected" : server ? "Server connected" : "Local workspace");
+  $("syncTime").textContent = "Last synced " + new Date().toLocaleTimeString();
+}
 function render() {
   let s = site(),
     t = s.cases[s.selected];
+  renderOverview(s);
   $("campus").value = s.campus;
   $("role").value = state.role;
   for (let k of ["ai", "office"]) $(k).checked = s.switches[k];
@@ -254,7 +275,7 @@ function render() {
           '<div class="' +
           (v ? "bad" : "good") +
           '">' +
-          (v ? "✕" : "✓") +
+          (v ? "Review:" : "Passed:") +
           " " +
           k +
           ": " +
@@ -424,6 +445,7 @@ let busy = false,
 async function sync(cmd, select) {
   if (busy) return;
   busy = true;
+  connection("pending", cmd ? "Saving changes" : "Refreshing tickets");
   document.querySelector("main").inert = true;
   document.querySelector("#controls").inert = true;
   document.querySelector(".switches").inert = true;
@@ -443,6 +465,7 @@ async function sync(cmd, select) {
     const id = receipt?.id ?? select ?? previous;
     s.selected = Object.hasOwn(s.cases, id) ? id : (s.receipts.at(-1) ?? "");
     current = s;
+    markSynced();
     $("error").textContent =
       select && !s.cases[select] ? "Ticket not found in this campus." : "";
     if (receipt?.id) {
@@ -452,6 +475,7 @@ async function sync(cmd, select) {
     }
     render();
   } catch (error) {
+    connection("error", "Sync interrupted");
     if (current) {
       state.campus = current.campus;
       render();
@@ -555,11 +579,8 @@ document.addEventListener("click", (e) => {
     owner: $("newOwner")?.value,
   });
 });
-// Sign-in only checks the address format. It does not verify the Google account.
 const userKey = "campusassist.user";
-const gmail = /^(?!.*\.\.)[a-z0-9][a-z0-9.]{4,28}[a-z0-9]@gmail\.com$/i;
-let user =
-  sessionStorage.getItem(userKey) ?? localStorage.getItem(userKey) ?? "";
+let user = sessionStorage.getItem(userKey) ?? localStorage.getItem(userKey) ?? "";
 const narrowLayout = matchMedia("(max-width: 760px)");
 function setControlLayout() {
   $("sideSettings").open = !narrowLayout.matches;
@@ -567,21 +588,17 @@ function setControlLayout() {
 setControlLayout();
 narrowLayout.addEventListener("change", setControlLayout);
 const pages = [...document.querySelectorAll("[data-page]")];
-function highlight() {
-  // The current page is the last one whose top has passed the top reading area.
-  const open =
-    pages.findLast((p) => p.getBoundingClientRect().top <= Math.min(100, innerHeight / 4)) ??
-    pages[0];
-  for (const p of pages) p.classList.toggle("on", p === open);
-  for (const link of document.querySelectorAll("nav a"))
-    link.toggleAttribute(
-      "aria-current",
-      link.hash === "#/" + open.dataset.page,
-    );
-}
 function scrollToPage() {
-  pages.find((p) => "#/" + p.dataset.page === location.hash)?.scrollIntoView();
-  highlight();
+  const active = pages.find(p => location.hash === "#/" + p.dataset.page) ?? pages[0];
+  for (const page of pages) {
+    page.hidden = page !== active;
+    page.classList.toggle("on", page === active);
+  }
+  for (const link of document.querySelectorAll("nav a")) {
+    if (link.hash === "#/" + active.dataset.page) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  window.scrollTo(0, 0);
 }
 // Following the same link twice fires no hashchange, so scroll directly.
 function go(name) {
@@ -589,30 +606,24 @@ function go(name) {
   else location.hash = "#/" + name;
 }
 function route() {
-  const signedIn = gmail.test(user);
+  const signedIn = Boolean(user);
   $("login").hidden = signedIn;
   $("app").hidden = !signedIn;
   if (!signedIn) return;
   scrollToPage();
   const id = user.split("@")[0];
   $("welcome").textContent = "Welcome, " + id;
-  $("account").textContent = user;
+  $("account").textContent = "Demo workspace";
   $("avatar").textContent = id[0];
 }
 $("signin").onsubmit = (e) => {
   e.preventDefault();
-  const email = $("email").value.trim().toLowerCase();
-  if (!gmail.test(email)) {
-    $("signinError").textContent =
-      "Enter a valid Google address, like name@gmail.com.";
-    return $("email").focus();
-  }
-  user = email;
+  user = $("displayName").value.trim() || "Guest";
   ($("remember").checked ? localStorage : sessionStorage).setItem(
     userKey,
     user,
   );
-  $("signinError").textContent = $("email").value = "";
+  $("displayName").value = "";
   history.replaceState(null, "", location.pathname);
   route();
   scrollTo({ top: 0, behavior: "instant" });
@@ -632,7 +643,7 @@ $("search").onsubmit = (e) => {
   sync(null, id);
 };
 addEventListener("hashchange", route);
-addEventListener("scroll", highlight, { passive: true });
+
 document.querySelectorAll("nav a").forEach((link) => {
   link.onclick = (e) => {
     e.preventDefault();
@@ -647,6 +658,29 @@ try {
   if (hosted) $("storage").textContent = "Connecting to AWS…";
   else if (!server) db = await openLocal();
   await sync();
+  // Background reads never lock the form. Ignore responses overtaken by an action or campus change.
+  let polling = false;
+  async function refreshInBackground() {
+    if (polling || busy || !user || document.hidden || !current) return;
+    const before = current, campus = state.campus;
+    polling = true;
+    try {
+      const fresh = hosted ? (await cloud(campus)).s : server ? await api(campus) : (await local(campus)).s;
+      if (busy || current !== before || state.campus !== campus) return;
+      markSynced();
+      fresh.selected = Object.hasOwn(fresh.cases, before.selected) ? before.selected : (fresh.receipts.at(-1) ?? "");
+      if (JSON.stringify(fresh) === JSON.stringify(before)) return;
+      // A staff correction or a cohort selection may still be in progress.
+      if (document.activeElement?.closest("#console, #notices, #reminders, #ticket, #picker")) return;
+      current = fresh;
+      render();
+    } catch {
+      if (!busy && current === before && state.campus === campus) connection("error", "Sync interrupted");
+    } finally { polling = false; }
+  }
+  setInterval(refreshInBackground, 15000);
+  document.addEventListener("visibilitychange", refreshInBackground);
+  window.addEventListener("online", refreshInBackground);
   setInterval(() => {
     if (
       current &&

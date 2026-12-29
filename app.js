@@ -562,9 +562,11 @@ let user =
   sessionStorage.getItem(userKey) ?? localStorage.getItem(userKey) ?? "";
 const pages = [...document.querySelectorAll("[data-page]")];
 function highlight() {
-  // The current section is the last one whose top has passed under the account bar.
+  // The current page is the last one whose top has passed the middle of the screen.
   const open =
-    pages.findLast((p) => p.getBoundingClientRect().top <= 120) ?? pages[0];
+    pages.findLast((p) => p.getBoundingClientRect().top <= innerHeight / 2) ??
+    pages[0];
+  for (const p of pages) p.classList.toggle("on", p === open);
   for (const link of document.querySelectorAll("nav a"))
     link.toggleAttribute(
       "aria-current",

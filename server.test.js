@@ -36,7 +36,7 @@ async function setup(t) {
     assert.equal(res.status, status, JSON.stringify(data.error));
     return data;
   }
-  return { api, restart };
+  return { api, restart, url: "http://127.0.0.1:" + server.address().port };
 }
 const submit = (text, key = crypto.randomUUID()) => ({
   action: "submit",
@@ -130,4 +130,52 @@ test("unsupported questions, classifier outage and verified deadline fallback", 
   assert.equal(s.cases[id].evidence[0].id, "N2");
   await api({ action: "conflict" });
   assert.equal((await api()).cases[id].status, "Conflicting notices");
+});
+
+test("matching the action precedes caching, even on a warm workspace", async (t) => {
+  const { api } = await setup(t);
+  const ask = (text) => api(submit(text));
+  const good = await ask("When is the hostel application deadline?");
+  assert.equal(good.status, "Answered");
+  assert.equal(good.evidence[0].id, "H1");
+  const cancel = await ask("When is the deadline to cancel my hostel room?");
+  assert.equal(cancel.status, "No current evidence");
+  assert.equal(cancel.owner, "Housing");
+  assert.ok(!cancel.evidence?.length);
+  assert.equal(
+    (await ask("When is the deadline to cancel course registration?")).owner,
+    "Registration",
+  );
+  assert.equal(
+    (await ask("What is the last date for a dorm application?")).mode,
+    "Cached answer",
+  );
+  assert.equal((await api()).hits, 1);
+  assert.notEqual(
+    (await ask("Am I eligible for a scholarship?")).status,
+    "Answered",
+  );
+  const docs = await ask("Which documents do I need for a scholarship?");
+  assert.equal(docs.evidence[0].id, "S1");
+  assert.equal(
+    (await ask("When does hostel registration open?")).status,
+    "No current evidence",
+  );
+  assert.notEqual(
+    (await ask("What are the deadlines for hostel and course registration?"))
+      .status,
+    "Answered",
+  );
+});
+
+test("the landing page loads its versioned module and opens without email", async (t) => {
+  const { url } = await setup(t);
+  const page = await (await fetch(url)).text();
+  assert.doesNotMatch(page, /gmail|type="email"/i);
+  const script = page.match(/<script type="module" src="([^"]+)"/)[1];
+  for (const path of [script, "notices.js", "simulator.js", "evaluate.js"]) {
+    const response = await fetch(new URL(path, url));
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type"), /javascript/);
+  }
 });

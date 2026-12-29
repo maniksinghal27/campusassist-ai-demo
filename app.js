@@ -1,3 +1,6 @@
+import { experiment, scenarios, checks } from "./simulator.js";
+import { comparison } from "./evaluate.js";
+import { supplement, day } from "./notices.js";
 import { apply, attention, campuses, intake, seed } from "./domain.js";
 const $ = (id) => document.getElementById(id);
 const server = document.documentElement.dataset.storage === "sqlite";
@@ -6,6 +9,7 @@ const hosted =
   [
     "https://maniksinghal27.github.io",
     "https://campusassist.vian1.tech",
+    "https://campusassist-vian.vercel.app",
   ].includes(location.origin);
 const endpoint = "https://eun9ol5bgg.execute-api.ap-south-1.amazonaws.com";
 let session;
@@ -58,27 +62,50 @@ const esc = (v) =>
 const now = () => Date.now(),
   button = (act, label) =>
     '<button data-act="' + act + '">' + label + "</button>";
-function checks(s) {
-  let cs = Object.values(s.cases),
-    accepted = cs.flatMap((t) =>
-      t.history.filter((h) => h[1].startsWith("Accepted ")).map((h) => h[1]),
-    );
-  return [
-    ["Ownerless tickets", cs.filter((t) => !t.owner).length],
-    ["Duplicate completed transfers", accepted.length - new Set(accepted).size],
-    [
-      "Cross-campus records in this workspace",
-      cs.filter((t) => t.campus !== s.campus).length +
-        s.audit.filter((a) => a[1] !== s.campus).length +
-        [...s.notices, ...Object.values(s.cache)].filter(
-          (n) => n.campus !== s.campus,
-        ).length,
-    ],
-    [
-      "Receipts missing a saved case",
-      s.receipts.filter((id) => !s.cases[id]).length,
-    ],
-  ];
+function sourceButton(n) {
+  return (
+    '<button data-source="' +
+    esc(n.id) +
+    '" data-version="' +
+    n.version +
+    '">View ' +
+    esc(n.id) +
+    " · v" +
+    n.version +
+    " ↗</button>"
+  );
+}
+function showSource(id, version) {
+  const n = current.notices.find(
+    (row) => row.id === id && row.version === version,
+  );
+  if (!n) return;
+  const dialog = $("sourceDoc");
+  dialog.innerHTML =
+    '<form method="dialog"><button>Close</button></form><p class="muted">' +
+    esc(n.campus) +
+    " · Sample circular " +
+    esc(n.id) +
+    " · v" +
+    n.version +
+    '</p><h2 id="sourceTitle">' +
+    esc(n.title) +
+    "</h2><b>" +
+    esc(n.office) +
+    "</b> · " +
+    esc(n.audience) +
+    "<p><mark>" +
+    esc(n.passage) +
+    "</mark></p><p>" +
+    esc(n.detail) +
+    "</p><small>Valid " +
+    esc(n.effective) +
+    " through " +
+    esc(n.validUntil) +
+    " · " +
+    (n.validUntil < day ? "Expired" : "Demo date " + day) +
+    "</small>";
+  dialog.showModal();
 }
 function ticket(s, t) {
   if (!t)
@@ -116,7 +143,7 @@ function ticket(s, t) {
       button("first-year", "First-year") +
       button("returning", "Returning") +
       "</div>";
-  if (t.evidence) {
+  if (t.evidence?.length) {
     html +=
       "<h3>" +
       esc(
@@ -130,20 +157,16 @@ function ticket(s, t) {
       if (n)
         html +=
           "<blockquote><b>" +
-          esc(n.date) +
-          "</b><br>“" +
-          esc(n.passage) +
-          "”<br><small>" +
-          esc(n.id) +
-          " · " +
           esc(n.title) +
-          " · " +
+          "</b><p>“" +
+          esc(t.answer ?? n.passage) +
+          "”</p><small>" +
           esc(n.office) +
           " · effective " +
           esc(n.effective) +
-          " · v" +
-          n.version +
-          "</small></blockquote>";
+          "</small><br>" +
+          sourceButton(n) +
+          "</blockquote>";
     }
     if (t.next === "Send to registrar")
       html += button("registrar", "Send to registrar");
@@ -158,7 +181,7 @@ function ticket(s, t) {
       x.attempts +
       "</p>";
   if (isStaff()) {
-    if (t.owner === "Finance" && !x)
+    if (t.owner === "Finance" && !x && t.issue !== "review")
       html += button("transfer", "Verify payment and request transfer");
     if (x?.stage === "delivered")
       html +=
@@ -190,14 +213,46 @@ function ticket(s, t) {
 }
 function renderOverview(s) {
   const cases = Object.values(s.cases);
-  const pending = cases.filter(t => ["delivered", "queued"].includes(t.transfer?.stage));
-  const answered = cases.filter(t => t.status === "Answered");
+  const pending = cases.filter((t) =>
+    ["delivered", "queued"].includes(t.transfer?.stage),
+  );
+  const answered = cases.filter((t) => t.status === "Answered");
   $("overviewContext").textContent = s.campus + " / " + state.role;
-  $("snapshot").innerHTML = [["Saved tickets", cases.length], ["Pending transfers", pending.length], ["Answered requests", answered.length]]
-    .map(([name, count]) => "<div><small>" + name + "</small><strong>" + count + "</strong></div>").join("");
-  const recent = s.receipts.slice(-6).reverse().map(id => s.cases[id]).filter(Boolean);
-  $("recentNote").textContent = recent.length ? "Latest submissions for " + s.campus : "";
-  $("recentTickets").innerHTML = recent.map(t => '<button class="ticket-row" data-act="inspect" data-id="'+esc(t.id)+'"><b>'+esc(t.id)+'</b><span>'+esc(t.text)+'<small>'+esc(t.status)+'</small></span><small>'+esc(t.owner)+'</small></button>').join("") ||
+  $("snapshot").innerHTML = [
+    ["Saved tickets", cases.length],
+    ["Pending transfers", pending.length],
+    ["Answered requests", answered.length],
+  ]
+    .map(
+      ([name, count]) =>
+        "<div><small>" + name + "</small><strong>" + count + "</strong></div>",
+    )
+    .join("");
+  const recent = s.receipts
+    .slice(-6)
+    .reverse()
+    .map((id) => s.cases[id])
+    .filter(Boolean);
+  $("recentNote").textContent = recent.length
+    ? "Latest submissions for " + s.campus
+    : "";
+  $("recentTickets").innerHTML =
+    recent
+      .map(
+        (t) =>
+          '<button class="ticket-row" data-act="inspect" data-id="' +
+          esc(t.id) +
+          '"><b>' +
+          esc(t.id) +
+          "</b><span>" +
+          esc(t.text) +
+          "<small>" +
+          esc(t.status) +
+          "</small></span><small>" +
+          esc(t.owner) +
+          "</small></button>",
+      )
+      .join("") ||
     '<p class="empty">No tickets yet. <a href="#/ask">Send a request</a> to track its progress here.</p>';
 }
 function connection(mode, label) {
@@ -205,19 +260,30 @@ function connection(mode, label) {
   $("connection").textContent = label;
 }
 function markSynced() {
-  connection("ready", hosted ? "Cloud connected" : server ? "Server connected" : "Local workspace");
+  connection(
+    "ready",
+    hosted
+      ? "Cloud connected"
+      : server
+        ? "Server connected"
+        : "Local workspace",
+  );
   $("syncTime").textContent = "Last synced " + new Date().toLocaleTimeString();
 }
 function render() {
   let s = site(),
     t = s.cases[s.selected];
   renderOverview(s);
+  if (lab.s.campus !== s.campus) resetLab();
   $("campus").value = s.campus;
   $("role").value = state.role;
   for (let k of ["ai", "office"]) $(k).checked = s.switches[k];
   $("heading").textContent = isStaff() ? "Staff workspace" : "Student helpdesk";
   $("sourceWrap").hidden = !isStaff();
-  $("count").textContent = s.receipts.length + " saved receipts · " + s.campus;
+  $("count").textContent =
+    s.receipts.length +
+    (s.receipts.length === 1 ? " saved receipt · " : " saved receipts · ") +
+    s.campus;
   let ids = s.receipts.slice(-30).reverse();
   if (t && !ids.includes(t.id)) ids.unshift(t.id);
   $("picker").innerHTML = ids.length
@@ -296,46 +362,45 @@ function staffPages(s) {
   $("console").innerHTML = !isStaff()
     ? staffOnly("Supervisor console")
     : "<section><h2>Supervisor console</h2><p>Review after two attempts, 15 seconds pending, or a disputed assignment.</p>" +
-    flags
-      .map(
-        (t) =>
-          '<button data-act="inspect" data-id="' +
-          t.id +
-          '">' +
-          t.id +
-          " · " +
-          (t.disputed ? "Disputed" : "Pending transfer") +
-          "</button>",
-      )
-      .join("") +
-    (flags.length ? "" : '<p class="muted">No flagged assignments.</p>') +
-    (s.selected
-      ? '<label>Correct ticket ' +
-        esc(s.selected) +
-        ' <select id="newOwner">' +
-        Object.values(s.route)
-          .map((v) => "<option>" + v + "</option>")
-          .join("") +
-        '</select></label> <input id="reason" maxlength="200" placeholder="Reason for correction" aria-label="Reason for correction">' +
-        button("correct", "Correct route")
-      : "") +
-    "</section>";
+      flags
+        .map(
+          (t) =>
+            '<button data-act="inspect" data-id="' +
+            t.id +
+            '">' +
+            t.id +
+            " · " +
+            (t.disputed ? "Disputed" : "Pending transfer") +
+            "</button>",
+        )
+        .join("") +
+      (flags.length ? "" : '<p class="muted">No flagged assignments.</p>') +
+      (s.selected
+        ? "<label>Correct ticket " +
+          esc(s.selected) +
+          ' <select id="newOwner">' +
+          Object.values(s.route)
+            .map((v) => "<option>" + v + "</option>")
+            .join("") +
+          '</select></label> <input id="reason" maxlength="200" placeholder="Reason for correction" aria-label="Reason for correction">' +
+          button("correct", "Correct route")
+        : "") +
+      "</section>";
   $("notices").innerHTML =
-    "<section><h2>Approved notices</h2><p>Demo date: 7 January 2027.</p>" +
+    "<section><h2>Approved notices</h2><p>Sample university circulars · 7 January 2027</p>" +
     s.notices
       .map(
         (n) =>
-          "<p><b>" +
-          n.id +
-          "</b> · " +
-          n.title +
+          '<div class="source-row"><span>' +
+          esc(n.title) +
+          "<small>" +
+          esc(n.office) +
           " · " +
-          n.audience +
-          " · " +
-          n.date +
-          " · v" +
-          n.version +
-          "</p>",
+          esc(n.audience) +
+          (n.validUntil < day ? " · Expired" : "") +
+          "</small></span>" +
+          sourceButton(n) +
+          "</div>",
       )
       .join("") +
     (isStaff()
@@ -346,32 +411,32 @@ function staffPages(s) {
   $("reminders").innerHTML = !isStaff()
     ? staffOnly("Reminder suggestions")
     : '<section><h2>Reminder suggestions</h2><p>Suggestions only. Staff review reminders before any contact. Select the demo student for new requests and manage opt-in below.</p><select id="student">' +
-    s.students
-      .map(
-        (p, i) =>
-          '<option value="' +
-          i +
-          '" ' +
-          (s.student === i ? "selected" : "") +
-          ">" +
-          p.name +
-          " · " +
-          p.cohort +
-          "</option>",
-      )
-      .join("") +
-    '</select> <label><input type="checkbox" id="opt" ' +
-    (s.students[s.student].opt ? "checked" : "") +
-    "> Opt in to reminders</label><div>" +
-    button("batch", "Run recommender (batch)") +
-    "</div>" +
-    (s.suggestions === null
-      ? ""
-      : "<ul>" +
-        s.suggestions.map((v) => "<li>" + esc(v) + "</li>").join("") +
-        "</ul>" +
-        (s.suggestions.length ? "" : "No eligible suggestions.")) +
-    "</section>";
+      s.students
+        .map(
+          (p, i) =>
+            '<option value="' +
+            i +
+            '" ' +
+            (s.student === i ? "selected" : "") +
+            ">" +
+            p.name +
+            " · " +
+            p.cohort +
+            "</option>",
+        )
+        .join("") +
+      '</select> <label><input type="checkbox" id="opt" ' +
+      (s.students[s.student].opt ? "checked" : "") +
+      "> Opt in to reminders</label><div>" +
+      button("batch", "Run recommender (batch)") +
+      "</div>" +
+      (s.suggestions === null
+        ? ""
+        : "<ul>" +
+          s.suggestions.map((v) => "<li>" + esc(v) + "</li>").join("") +
+          "</ul>" +
+          (s.suggestions.length ? "" : "No eligible suggestions.")) +
+      "</section>";
 }
 
 // Pages mode serializes read-modify-write across tabs in a single IndexedDB transaction.
@@ -446,7 +511,7 @@ async function sync(cmd, select) {
   if (busy) return;
   busy = true;
   connection("pending", cmd ? "Saving changes" : "Refreshing tickets");
-  document.querySelector("main").inert = true;
+  document.querySelector("main").inert = location.hash !== "#/simulator";
   document.querySelector("#controls").inert = true;
   document.querySelector(".switches").inert = true;
   const campus = state.campus;
@@ -464,7 +529,7 @@ async function sync(cmd, select) {
     const previous = current?.campus === campus ? current.selected : null;
     const id = receipt?.id ?? select ?? previous;
     s.selected = Object.hasOwn(s.cases, id) ? id : (s.receipts.at(-1) ?? "");
-    current = s;
+    current = supplement(s);
     markSynced();
     $("error").textContent =
       select && !s.cases[select] ? "Ticket not found in this campus." : "";
@@ -487,8 +552,9 @@ async function sync(cmd, select) {
       error.message + " · Refresh to check saved tickets.";
   } finally {
     busy = false;
-    for (const sel of ["main", "#controls"])
-      document.querySelector(sel).inert = !current;
+    document.querySelector("main").inert =
+      !current && location.hash !== "#/simulator";
+    $("controls").inert = !current;
     document.querySelector(".switches").inert = false;
     $("ai").disabled = $("office").disabled = !current;
   }
@@ -552,9 +618,16 @@ document.addEventListener("change", (e) => {
     });
 });
 document.addEventListener("click", (e) => {
+  const source = e.target.closest("[data-source]");
+  if (source)
+    return showSource(source.dataset.source, Number(source.dataset.version));
   const b = e.target.closest("[data-act]");
   if (!b) return;
   const action = b.dataset.act;
+  if (action === "cancel")
+    return submit("When is the deadline to cancel my hostel room?");
+  if (action === "scholarship")
+    return submit("Which documents do I need for a scholarship?");
   if (action === "housing") return submit("Can I switch my dorm room?");
   if (action === "payment")
     return submit("My fee was debited but registration still says blocked.");
@@ -579,8 +652,13 @@ document.addEventListener("click", (e) => {
     owner: $("newOwner")?.value,
   });
 });
-const userKey = "campusassist.user";
-let user = sessionStorage.getItem(userKey) ?? localStorage.getItem(userKey) ?? "";
+// Remove obsolete sample profile names without touching the ticket session.
+try {
+  for (const storage of [sessionStorage, localStorage])
+    storage.removeItem("campusassist.user");
+} catch {
+  /* Browser storage can be disabled. */
+}
 const narrowLayout = matchMedia("(max-width: 760px)");
 function setControlLayout() {
   $("sideSettings").open = !narrowLayout.matches;
@@ -590,19 +668,23 @@ narrowLayout.addEventListener("change", setControlLayout);
 const sceneToggle = $("sceneToggle");
 sceneToggle.onclick = () => {
   const paused = $("login").classList.toggle("motion-paused");
-  const label = paused ? "Resume landscape animation" : "Pause landscape animation";
+  const label = paused
+    ? "Resume landscape animation"
+    : "Pause landscape animation";
   sceneToggle.setAttribute("aria-label", label);
   sceneToggle.title = label;
 };
 const pages = [...document.querySelectorAll("[data-page]")];
 function scrollToPage() {
-  const active = pages.find(p => location.hash === "#/" + p.dataset.page) ?? pages[0];
+  const active =
+    pages.find((p) => location.hash === "#/" + p.dataset.page) ?? pages[0];
   for (const page of pages) {
     page.hidden = page !== active;
     page.classList.toggle("on", page === active);
   }
   for (const link of document.querySelectorAll("nav a")) {
-    if (link.hash === "#/" + active.dataset.page) link.setAttribute("aria-current", "page");
+    if (link.hash === "#/" + active.dataset.page)
+      link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
   window.scrollTo(0, 0);
@@ -613,41 +695,19 @@ function go(name) {
   else location.hash = "#/" + name;
 }
 function route() {
-  const signedIn = Boolean(user) && location.hash.startsWith("#/") && location.hash !== "#/welcome";
-  $("login").hidden = signedIn;
-  $("app").hidden = !signedIn;
-  if (!signedIn) return;
+  const open = pages.some((p) => location.hash === "#/" + p.dataset.page);
+  $("login").hidden = open;
+  $("app").hidden = !open;
+  if (!open) return;
+  document.querySelector("main").inert =
+    location.hash !== "#/simulator" && (!current || busy);
   scrollToPage();
-  const id = user.split("@")[0];
-  $("welcome").textContent = "Welcome, " + id;
-  $("account").textContent = "Demo workspace";
-  $("avatar").textContent = id[0];
+  $("welcome").textContent = "Demo workspace";
+  $("account").textContent = "Sample data only";
+  $("avatar").textContent = "C";
 }
-function enterWorkspace(name) {
-  user = name;
-  const store = $("remember").checked ? localStorage : sessionStorage;
-  const other = $("remember").checked ? sessionStorage : localStorage;
-  other.removeItem(userKey);
-  store.setItem(userKey, user);
-  $("signinError").textContent = $("email").value = "";
-  go(pages.some(p => "#/" + p.dataset.page === location.hash) ? location.hash.slice(2) : "overview");
-  route();
-}
-$("signin").onsubmit = (e) => {
-  e.preventDefault();
-  const address = $("email").value.trim();
-  if (!/^[^\s@]+@gmail\.com$/i.test(address)) {
-    $("signinError").textContent = "Enter a sample Gmail address or continue as a guest.";
-    $("email").focus();
-    return;
-  }
-  enterWorkspace(address);
-};
-$("guestEntry").onclick = () => enterWorkspace("Guest");
-$("logout").onclick = () => {
-  sessionStorage.removeItem(userKey);
-  localStorage.removeItem(userKey);
-  user = "";
+$("guestEntry").onclick = () => go("overview");
+$("home").onclick = () => {
   history.replaceState(null, "", location.pathname);
   route();
 };
@@ -666,6 +726,133 @@ document.querySelectorAll("nav a").forEach((link) => {
     go(link.hash.slice(2));
   };
 });
+let lab,
+  selectedScenario = 0;
+function resetLab(index = selectedScenario) {
+  selectedScenario = index;
+  lab = experiment(index, state.campus);
+  $("scenarios").innerHTML = scenarios
+    .map(
+      (item, i) =>
+        '<button aria-pressed="' +
+        (index === i) +
+        '" data-index="' +
+        i +
+        '">' +
+        esc(item.name) +
+        "</button>",
+    )
+    .join("");
+  drawLab();
+}
+function drawLab() {
+  const { scenario, log, s } = lab;
+  const failed = log.some((entry) => entry.failed);
+  const done = log.length === scenario.steps.length;
+  $("labTitle").textContent = scenario.name;
+  $("labGoal").textContent = scenario.goal;
+  $("labContext").textContent =
+    s.campus + " · " + log.length + " of " + scenario.steps.length + " steps";
+  $("advance").hidden = failed || done;
+  $("advance").textContent = scenario.steps[log.length]?.[0] ?? "Complete";
+  $("finish").hidden = failed || done || scenario.steps.length - log.length < 2;
+  $("steps").innerHTML = scenario.steps
+    .map(([title], i) => {
+      const row = log[i];
+      return (
+        '<li class="' +
+        (row ? (row.failed ? "bad" : "done") : "muted") +
+        '"><div><b>' +
+        esc(title) +
+        "</b>" +
+        (row ? "<small>" + esc(row.detail) + "</small>" : "") +
+        "</div></li>"
+      );
+    })
+    .join("");
+  $("outcome").className = failed ? "bad" : "good";
+  $("outcome").textContent = failed
+    ? "Check failed. Review the last step."
+    : done
+      ? "All steps passed · " +
+        s.receipts.length +
+        " saved · " +
+        s.audit.length +
+        " audit events"
+      : "";
+  $("safety").innerHTML = checks(s)
+    .map(
+      ([name, count]) =>
+        "<div>" +
+        esc(name) +
+        '<b class="' +
+        (count ? "bad" : "good") +
+        '">' +
+        (log.length ? count : "—") +
+        "</b></div>",
+    )
+    .join("");
+}
+$("advance").onclick = () => {
+  lab.advance();
+  drawLab();
+};
+$("finish").onclick = () => {
+  for (const step of lab.scenario.steps.slice(lab.log.length)) lab.advance();
+  drawLab();
+};
+$("restartLab").onclick = () => resetLab();
+$("scenarios").onclick = (e) => {
+  if (e.target.dataset.index !== undefined)
+    resetLab(Number(e.target.dataset.index));
+};
+resetLab();
+const results = comparison();
+$("routingReport").innerHTML =
+  "<table><thead><tr><th>Set</th><th>Method</th><th>Correct</th><th>Wrong route</th><th>Deferred</th></tr></thead><tbody>" +
+  results
+    .map(
+      (r) =>
+        "<tr><td>" +
+        r.name +
+        "</td><td>" +
+        r.method +
+        "</td><td>" +
+        r.correct +
+        "/" +
+        r.total +
+        "</td><td>" +
+        r.wrongOffice +
+        "</td><td>" +
+        r.deferred +
+        "</td></tr>",
+    )
+    .join("") +
+  "</tbody></table><details><summary>Inspect missed cases</summary>" +
+  results
+    .map(
+      (r) =>
+        "<h3>" +
+        r.name +
+        " · " +
+        r.method +
+        "</h3><ul>" +
+        r.errors
+          .map(
+            (e) =>
+              "<li>" +
+              esc(e.text) +
+              " · expected " +
+              e.expected +
+              ", got " +
+              e.issue +
+              "</li>",
+          )
+          .join("") +
+        "</ul>",
+    )
+    .join("") +
+  "</details>";
 route();
 $("storage").textContent =
   (server ? "Shared SQLite database" : "IndexedDB · this browser only") +
@@ -677,22 +864,45 @@ try {
   // Background reads never lock the form. Ignore responses overtaken by an action or campus change.
   let polling = false;
   async function refreshInBackground() {
-    if (polling || busy || !user || document.hidden || !current) return;
-    const before = current, campus = state.campus;
+    if (
+      polling ||
+      busy ||
+      location.hash === "#/simulator" ||
+      $("app").hidden ||
+      document.hidden ||
+      !current
+    )
+      return;
+    const before = current,
+      campus = state.campus;
     polling = true;
     try {
-      const fresh = hosted ? (await cloud(campus)).s : server ? await api(campus) : (await local(campus)).s;
+      const fresh = hosted
+        ? (await cloud(campus)).s
+        : server
+          ? await api(campus)
+          : (await local(campus)).s;
       if (busy || current !== before || state.campus !== campus) return;
       markSynced();
-      fresh.selected = Object.hasOwn(fresh.cases, before.selected) ? before.selected : (fresh.receipts.at(-1) ?? "");
+      fresh.selected = Object.hasOwn(fresh.cases, before.selected)
+        ? before.selected
+        : (fresh.receipts.at(-1) ?? "");
       if (JSON.stringify(fresh) === JSON.stringify(before)) return;
       // A staff correction or a cohort selection may still be in progress.
-      if (document.activeElement?.closest("#console, #notices, #reminders, #ticket, #picker")) return;
-      current = fresh;
+      if (
+        document.activeElement?.closest(
+          "#console, #notices, #reminders, #ticket, #picker",
+        )
+      )
+        return;
+      current = supplement(fresh);
       render();
     } catch {
-      if (!busy && current === before && state.campus === campus) connection("error", "Sync interrupted");
-    } finally { polling = false; }
+      if (!busy && current === before && state.campus === campus)
+        connection("error", "Sync interrupted");
+    } finally {
+      polling = false;
+    }
   }
   setInterval(refreshInBackground, 15000);
   document.addEventListener("visibilitychange", refreshInBackground);
@@ -700,6 +910,7 @@ try {
   setInterval(() => {
     if (
       current &&
+      location.hash !== "#/simulator" &&
       !busy &&
       Object.values(current.cases).some(
         (t) => t.transfer?.stage === "queued" && t.transfer.due <= now(),

@@ -107,35 +107,72 @@
       select { max-width: 100%; }
       .history { max-height: 230px; overflow: auto; }
       input[type="text"] { max-width: 100%; }
-      /* One section per screen: scrolling snaps from page to page. Taller pages still scroll inside. */
-      html { scroll-behavior: smooth; scroll-snap-type: y mandatory; scroll-padding-top: 84px; }
-      [data-page] { display: flex; flex-direction: column; min-height: calc(100vh - 92px); margin-bottom: 92px; scroll-snap-align: start; scroll-snap-stop: always; }
-      [data-page="audit"] { margin-bottom: 0; }
-      [data-page] > div { display: flex; flex-direction: column; flex: 1; }
-      [data-page] section { flex: 1; margin-bottom: 0; }
-      footer { scroll-snap-align: end; text-align: center; }
-      /* Short pages sit in the middle of their card. */
-      [data-page] section { align-content: center; text-align: center; padding-inline: max(26px, calc((100% - 720px) / 2)); }
-      [data-page] section .row { justify-content: center; }
-      [data-page] section ol, [data-page] section ul { display: inline-block; text-align: left; }
-      [data-page] section details ol { display: block; width: fit-content; margin-inline: auto; }
-      [data-page] h1 { text-align: center; }
-      [data-page].on > * { animation: enter 0.35s ease-out; }
-      @keyframes enter { from { opacity: 0; transform: translateY(14px); } }
-      #side, header { font-size: 13px; }
-      #side .brand strong { font-size: 18px; }
-      #side button, #side select, #side input, header button { font-size: 12px; }
-      #side .links a, header .links a { padding: 7px 10px; }
-      .i { width: 17px; height: 17px; }
-      .content > header { position: sticky; top: 8px; z-index: 1; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-items: center; margin-top: 8px; padding: 8px 10px; box-shadow: 0 0 0 100vmax #eef3df; clip-path: inset(-8px -100vmax -6px -100vmax); }
-      #side { z-index: 2; }
-      #avatar { width: 32px; height: 32px; }
-      section { background: transparent; }
-      @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } [data-page].on > * { animation: none; } }
-      @media (max-width: 760px) {
-        .content > header { position: static; }
-        html { scroll-padding-top: 8px; }
+      :root {
+        --night:#142e32; --cey:#173b3e; --basil:#17685d; --suede:#49857a;
+        --plaza:#a2b9b4; --grape:#cae1da; --kiwi:#e2f2ec; --paper:#ffffff;
+        --muted:#506567; --line:#d4e1dc; --light:#eff7f3;
       }
+      body {background:#f3f7f5;line-height:1.6}
+      #side {width:246px;border-radius:0;padding:22px 18px;gap:16px;color:#e5f2ef;
+        background:linear-gradient(160deg,#183e41,#102e33);scrollbar-width:thin}
+      .brand {display:flex;align-items:center;gap:10px}
+      .brand strong {font:650 20px/1.2 system-ui,sans-serif;letter-spacing:-.7px}
+      .brandmark {width:33px;height:33px;padding:6px;border-radius:10px;background:#b8ebd4;color:#15473c}
+      #side nav {border-color:#446164}
+      #side .links a {font-size:14px;min-height:40px;border-radius:7px}
+      #side .links a:hover {background:#2a5052}
+      #side .links a[aria-current] {color:#164138;background:#c4efdb}
+      #search {background:#fff;color:#335854} #search input {width:100%}
+      #controls {margin:12px 0} #controls select {width:122px}
+      #side .switches input {width:16px;height:16px}
+      #sideSettings summary {display:none}
+      #refresh {background:#264b4e;color:white;border-color:#5b7777}
+      .content {margin-left:246px;min-width:0}
+      .content > header {position:relative;margin:0;width:100%;max-width:none;border-radius:0;
+        background:#fff;border-bottom:1px solid var(--line);color:var(--ink);flex-direction:row;
+        justify-content:space-between;align-items:center;flex-wrap:wrap;padding:14px clamp(16px,3vw,40px)}
+      .user {min-width:0}.user div {min-width:0;overflow-wrap:anywhere}.user small {color:var(--muted)}
+      #avatar {background:#d9ede6;color:#22574c;border:0;width:36px;height:36px}
+      #logout {color:#365651;border-color:var(--line);font-size:13px} #logout:hover {background:var(--light)}
+      .tools {background:#edf4f0;color:#284942;font-size:14px}
+      main,footer {max-width:1060px;padding:0 clamp(16px,3.2vw,44px);margin:auto}
+      #storage {text-align:left;max-width:1060px;margin:auto;padding:16px clamp(16px,3.2vw,44px);font-size:12px}
+      section {padding:clamp(20px,3vw,36px);border:1px solid var(--line);background:#fff;
+        border-radius:16px;box-shadow:0 3px 12px #183a3108;margin:0 0 20px}
+      h1,h2 {color:#153d3b;letter-spacing:-.035em}
+      h1 {font:600 clamp(28px,3vw,38px)/1.2 Georgia,serif;margin-bottom:12px}
+      h2 {font:600 clamp(24px,2.5vw,32px)/1.18 Georgia,serif;margin-bottom:14px}
+      section p {max-width:72ch}
+      #intake {margin-top:18px} textarea {min-height:90px}
+      .guide-list {list-style:none;padding:0;margin:0;display:grid}
+      .guide-list li {display:grid;grid-template-columns:40px minmax(0,1fr);gap:14px;padding:17px 0;border-top:1px solid var(--line)}
+      .guide-list li:last-child {padding-bottom:0}
+      .guide-list .i {width:40px;height:40px;border-radius:12px;padding:10px;color:#216c5a;background:#ddf2e7}
+      .guide-list li:nth-child(2) .i {color:#355c8d;background:#e6eef9}
+      .guide-list li:nth-child(3) .i {color:#805618;background:#faf0db}
+      .guide-list h3 {font-size:16px;margin:0 0 3px}
+      .guide-list p {margin:0;color:#445c5b;font-size:15px}
+      .guide-list a {color:#125b50;font-weight:650;text-underline-offset:3px}
+      .metrics div {border:1px solid var(--line);background:var(--light);padding:14px}
+      .metrics strong {font-size:21px}
+      .event,.box,blockquote,#ticket {overflow-wrap:anywhere}
+      footer {padding-bottom:24px;font-size:13px}
+      [data-page] {scroll-margin-top:16px}
+      button,.links a,.guide-list a {transition:background-color .16s,color .16s,box-shadow .16s}
+      button:not(:disabled):hover {box-shadow:0 2px 6px #153d3b20}
+      [data-page].on section {animation:arrive .24s ease-out}
+      @keyframes arrive {from {transform:translateY(3px)} to {transform:translateY(0)}}
+      @media(max-width:760px){
+        #side {position:static;width:auto;padding:14px 16px;gap:10px}
+        #sideSettings summary {display:list-item;font-size:14px}
+        #sideSettings[open] summary {margin-bottom:9px}
+        #side nav {padding-top:9px} #side .links {flex-direction:row;flex-wrap:nowrap;overflow:auto}
+        #side .links a {flex:none;font-size:13px}
+        .content {margin-left:0}.content>header {gap:10px}.user {justify-content:flex-start;flex-wrap:wrap}
+        .tools a {padding:6px 10px} .guide-list li {grid-template-columns:32px minmax(0,1fr);gap:10px}
+        .guide-list .i {width:32px;height:32px;padding:7px}
+      }
+      @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
     </style>
   </head>
   <body>
@@ -168,9 +205,9 @@
     <div id="app" hidden>
     <aside id="side">
       <div class="brand">
-        <strong>CampusAssist AI</strong>
+        <svg class="i brandmark" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-5 9 5-9 5zM6 12v5q6 4 12 0v-5"/></svg><strong>CampusAssist AI</strong>
       </div>
-        <form id="search" role="search">
+        <details id="sideSettings" open><summary>Workspace controls</summary><form id="search" role="search">
           <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg>
           <input type="search" id="query" placeholder="Search ticket, e.g. C-001" aria-label="Search by ticket number" />
         </form>
@@ -183,7 +220,7 @@
         <label><input type="checkbox" id="office" /> Receiving office offline</label>
         <button id="refresh">Refresh tickets</button>
       </div>
-      <nav aria-label="Pages">
+      </details><nav aria-label="Pages">
         <div class="links"><a href="#/demo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.500l-2.200 4.800-4.800 2.200 2.200-4.800z"/></svg><span>How to demo</span></a><a href="#/ask"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-6 9 6v11H3z M3 10l9 6 9-6"/></svg><span>Ask the helpdesk</span></a><a href="#/ticket"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v4a2 2 0 000 4v4H4v-4a2 2 0 000-4z"/></svg><span>Ticket status</span></a><a href="#/supervisor"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-4 2.500-6 6-6s6 2 6 6M16 5a3.500 3.500 0 010 6.500M18 14c2 1 3 3 3 6"/></svg><span>Supervisor console</span></a><a href="#/notices"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/></svg><span>Approved notices</span></a><a href="#/reminders"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V10a6 6 0 0112 0v7l2 1H4zM10 21h4"/></svg><span>Reminders</span></a></div>
       </nav>
     </aside>
@@ -204,22 +241,13 @@
       <div data-page="demo">
         <section>
           <h2>How to demo</h2>
-          <ol>
-            <li>
-              Choose <b>Payment blocked</b>. Switch to Staff view, disconnect
-              the receiving office, verify payment and watch retries. Reconnect
-              and accept delivery. Check the ticket history.
-            </li>
-            <li>
-              Choose <b>Registration deadline</b> and select a cohort. In Staff
-              view, publish a revision or add a conflicting notice. Try the
-              question again. Switch campus to compare dates.
-            </li>
-            <li>
-              Turn the classifier offline to try verified notices or staff triage.
-              Review measured API results and retry queued transfers. In Staff
-              view, run the opt-in reminder batch.
-            </li>
+          <ol class="guide-list">
+            <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v12H3zM3 11h18M7 15h4"/></svg>
+              <div><h3>Follow a blocked payment</h3><p>Open <a href="#/ask">Ask the helpdesk</a> and choose <b>Payment blocked</b>. In Staff view, take the receiving office offline and verify the payment. Reconnect, accept the transfer, then check the ticket history.</p></div></li>
+            <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M8 3v4M16 3v4"/></svg>
+              <div><h3>Check a registration deadline</h3><p>Choose <b>Registration deadline</b> and select a cohort. In Staff view, revise an <a href="#/notices">approved notice</a> or add a conflicting date. Ask again to see how the answer changes.</p></div></li>
+            <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>
+              <div><h3>Try an outage</h3><p>Turn the classifier offline to see verified notices or staff triage. Open <a href="#/health">workspace health</a> to retry transfers. In Staff view, run the opt-in reminder batch.</p></div></li>
           </ol>
         </section>
       </div>

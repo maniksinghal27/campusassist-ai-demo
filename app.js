@@ -267,7 +267,7 @@ function staffOnly(title) {
   return (
     "<section><h2>" +
     title +
-    '</h2><p class="muted">This page is for staff. Set Workspace to Staff view in the top bar.</p></section>'
+    '</h2><p class="muted">This page is for staff. Set Workspace to Staff view in the workspace controls.</p></section>'
   );
 }
 function staffPages(s) {
@@ -560,11 +560,17 @@ const userKey = "campusassist.user";
 const gmail = /^(?!.*\.\.)[a-z0-9][a-z0-9.]{4,28}[a-z0-9]@gmail\.com$/i;
 let user =
   sessionStorage.getItem(userKey) ?? localStorage.getItem(userKey) ?? "";
+const narrowLayout = matchMedia("(max-width: 760px)");
+function setControlLayout() {
+  $("sideSettings").open = !narrowLayout.matches;
+}
+setControlLayout();
+narrowLayout.addEventListener("change", setControlLayout);
 const pages = [...document.querySelectorAll("[data-page]")];
 function highlight() {
-  // The current page is the last one whose top has passed the middle of the screen.
+  // The current page is the last one whose top has passed the top reading area.
   const open =
-    pages.findLast((p) => p.getBoundingClientRect().top <= innerHeight / 2) ??
+    pages.findLast((p) => p.getBoundingClientRect().top <= Math.min(100, innerHeight / 4)) ??
     pages[0];
   for (const p of pages) p.classList.toggle("on", p === open);
   for (const link of document.querySelectorAll("nav a"))

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'"
+      content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self' https://eun9ol5bgg.execute-api.ap-south-1.amazonaws.com; form-action 'none'; base-uri 'none'"
     />
     <title>CampusAssist AI · Helpdesk</title>
     <style>
@@ -293,7 +293,7 @@
               question again. Switch campus to compare dates.
             </li>
             <li>
-              Turn the Classifier offline to try local evidence or staff triage.
+              Turn the classifier offline to try verified notices or staff triage.
               Review measured API results and retry queued transfers. In Staff
               view, run the opt-in reminder batch.
             </li>
@@ -347,7 +347,7 @@
           <div id="metrics"></div>
         </section>
         <section>
-          <h2>Measured API performance</h2>
+          <h2>Local API benchmark</h2>
           <p class="muted">
             Local Node + SQLite test · synthetic tickets over loopback HTTP.
             Each run checks saved receipts against the database. Target: 95%

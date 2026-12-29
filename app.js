@@ -1,6 +1,43 @@
 import { apply, attention, campuses, intake, seed } from "./domain.js";
 const $ = (id) => document.getElementById(id);
 const server = document.documentElement.dataset.storage === "sqlite";
+const hosted =
+  !server && location.origin === "https://maniksinghal27.github.io";
+const endpoint = "https://eun9ol5bgg.execute-api.ap-south-1.amazonaws.com";
+let session;
+
+async function cloud(campus, cmd) {
+  if (!session) {
+    // Keep the workspace credential out of URLs, logs and the ticket payload.
+    session = await navigator.locks.request("campusassist-session", () => {
+      const key = "campusassist.session.v1";
+      let token = localStorage.getItem(key);
+      if (!/^[a-f0-9]{64}$/.test(token)) {
+        token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
+          byte.toString(16).padStart(2, "0"),
+        ).join("");
+        localStorage.setItem(key, token);
+      }
+      return token;
+    });
+  }
+  const response = await fetch(endpoint + "/api/" + campus, {
+    method: cmd ? "POST" : "GET",
+    headers: {
+      Authorization: "Bearer " + session,
+      "Content-Type": "application/json",
+    },
+    body: cmd ? JSON.stringify(cmd) : undefined,
+    signal: AbortSignal.timeout(12000),
+    redirect: "error",
+    cache: "no-store",
+  });
+  if (response.status === 429)
+    throw Error("Demo busy. Wait a moment and retry.");
+  const result = await response.json();
+  if (!response.ok) throw Error(result.error || "Demo service unavailable.");
+  return { s: result.state, receipt: result.receipt };
+}
 let state = { campus: campuses[0], role: "Student view" },
   current,
   limit = 18;
@@ -374,7 +411,11 @@ async function sync(cmd, select) {
   try {
     if (cmd) cmd.staff = isStaff();
     let receipt, s;
-    if (server) {
+    if (hosted) {
+      ({ s, receipt } = await cloud(campus, cmd));
+      $("storage").textContent =
+        "Connected to AWS · Separate demo for this browser · Changes expire after 7 days of inactivity. Use sample data only.";
+    } else if (server) {
       if (cmd) receipt = await api(campus, cmd);
       s = await api(campus);
     } else ({ s, receipt } = await local(campus, cmd));
@@ -394,12 +435,17 @@ async function sync(cmd, select) {
       state.campus = current.campus;
       render();
     }
+    if (hosted && !current)
+      $("storage").textContent =
+        "Could not connect to AWS. Use Refresh tickets to retry.";
     $("error").textContent =
       error.message + " · Refresh to check saved tickets.";
   } finally {
     busy = false;
-    for (const sel of ["main", "header", ".switches"])
+    for (const sel of ["main", "header"])
       document.querySelector(sel).inert = !current;
+    document.querySelector(".switches").inert = false;
+    $("ai").disabled = $("office").disabled = !current;
   }
 }
 
@@ -443,7 +489,14 @@ $("help").onclick = () => {
 $("refresh").onclick = () => sync();
 $("reset").hidden = server;
 $("reset").onclick = () => {
-  if (!busy && confirm("Clear local demo tickets for both campuses?")) {
+  if (
+    !busy &&
+    confirm(
+      hosted
+        ? "Clear your cloud demo tickets for " + state.campus + "?"
+        : "Clear local demo tickets for both campuses?",
+    )
+  ) {
     $("lookup").value = $("question").value = "";
     sync({ action: "reset" });
   }
@@ -485,7 +538,8 @@ $("storage").textContent =
   (server ? "Shared SQLite database" : "IndexedDB · this browser only") +
   " · Demo data only. Do not enter personal information.";
 try {
-  if (!server) db = await openLocal();
+  if (hosted) $("storage").textContent = "Connecting to AWS…";
+  else if (!server) db = await openLocal();
   await sync();
   setInterval(() => {
     if (

@@ -80,7 +80,7 @@
       }
       .switches { display: grid; gap: 8px; font-size: 13px; }
       .switches label { display: flex; align-items: center; gap: 8px; }
-      #storage { margin: 0; padding: 14px 16px 0; font-size: 13px; text-align: right; }
+      #storage { margin: 0; padding: 14px 16px 0; font-size: 13px; text-align: center; }
       main { max-width: 960px; margin: auto; padding: 14px 16px; }
       section { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 22px 26px; margin-bottom: 14px; }
       h1, h2, h3, p { margin: 0 0 9px; }
@@ -107,9 +107,21 @@
       select { max-width: 100%; }
       .history { max-height: 230px; overflow: auto; }
       input[type="text"] { max-width: 100%; }
-      html { scroll-behavior: smooth; }
-      [data-page] { scroll-margin-top: 84px; }
-      [data-page="audit"] { min-height: calc(100vh - 84px); }
+      /* One section per screen: scrolling snaps from page to page. Taller pages still scroll inside. */
+      html { scroll-behavior: smooth; scroll-snap-type: y mandatory; scroll-padding-top: 84px; }
+      [data-page] { display: flex; flex-direction: column; min-height: calc(100vh - 92px); margin-bottom: 92px; scroll-snap-align: start; scroll-snap-stop: always; }
+      [data-page="audit"] { margin-bottom: 0; }
+      [data-page] > div { display: flex; flex-direction: column; flex: 1; }
+      [data-page] section { flex: 1; margin-bottom: 0; }
+      footer { scroll-snap-align: end; text-align: center; }
+      /* Short pages sit in the middle of their card. */
+      [data-page] section { align-content: center; text-align: center; padding-inline: max(26px, calc((100% - 720px) / 2)); }
+      [data-page] section .row { justify-content: center; }
+      [data-page] section ol, [data-page] section ul { display: inline-block; text-align: left; }
+      [data-page] section details ol { display: block; width: fit-content; margin-inline: auto; }
+      [data-page] h1 { text-align: center; }
+      [data-page].on > * { animation: enter 0.35s ease-out; }
+      @keyframes enter { from { opacity: 0; transform: translateY(14px); } }
       #side, header { font-size: 13px; }
       #side .brand strong { font-size: 18px; }
       #side button, #side select, #side input, header button { font-size: 12px; }
@@ -119,10 +131,10 @@
       #side { z-index: 2; }
       #avatar { width: 32px; height: 32px; }
       section { background: transparent; }
-      @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+      @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } [data-page].on > * { animation: none; } }
       @media (max-width: 760px) {
         .content > header { position: static; }
-        [data-page] { scroll-margin-top: 8px; }
+        html { scroll-padding-top: 8px; }
       }
     </style>
   </head>

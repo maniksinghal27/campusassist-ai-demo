@@ -587,6 +587,13 @@ function setControlLayout() {
 }
 setControlLayout();
 narrowLayout.addEventListener("change", setControlLayout);
+const sceneToggle = $("sceneToggle");
+sceneToggle.onclick = () => {
+  const paused = $("login").classList.toggle("motion-paused");
+  const label = paused ? "Resume landscape animation" : "Pause landscape animation";
+  sceneToggle.setAttribute("aria-label", label);
+  sceneToggle.title = label;
+};
 const pages = [...document.querySelectorAll("[data-page]")];
 function scrollToPage() {
   const active = pages.find(p => location.hash === "#/" + p.dataset.page) ?? pages[0];

@@ -11,5 +11,6 @@ const code=fs.readFileSync(dir+'/index.js','utf8').replaceAll('\n','\n          
 const template=fs.readFileSync('aws/stack.yaml','utf8').replace('__BUNDLE__',()=>code);
 fs.writeFileSync(dir+'/stack.yaml',template);
 JS
-aws cloudformation deploy --region ap-south-1 --stack-name campusassist-judge-demo --template-file "$tmp/stack.yaml" --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset
+origins=$(awk '/Origins:/{found=1} found && /Default:/ {print $2; exit}' aws/stack.yaml)
+aws cloudformation deploy --parameter-overrides "Origins=$origins" --region ap-south-1 --stack-name campusassist-judge-demo --template-file "$tmp/stack.yaml" --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset
 aws cloudformation describe-stacks --region ap-south-1 --stack-name campusassist-judge-demo --query 'Stacks[0].Outputs[0].OutputValue' --output text

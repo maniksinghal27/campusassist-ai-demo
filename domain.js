@@ -1,6 +1,6 @@
 import { predict } from "./classifier.js";
-const day = "2027-01-07",
-  now = Date.now;
+import { day, resolveQuestion, supplement } from "./notices.js";
+const now = Date.now;
 export const campuses = ["VIT-A", "VIT-B"],
   people = [
     ["Mira", "first-year"],
@@ -23,6 +23,10 @@ function notice(c, id, audience, date, topic = "registration") {
     validUntil: "2027-01-31",
     version: 1,
     passage: passage(topic, audience, date),
+    detail:
+      topic === "registration"
+        ? "Use Academics → Registration to submit your course choices. Check the cohort before relying on a deadline."
+        : "Submit a new application through Housing. This window does not cover cancellations or renewals.",
   };
 }
 function passage(topic, cohort, date) {
@@ -39,7 +43,7 @@ function passage(topic, cohort, date) {
 }
 export function seed(c) {
   let n = c === "VIT-A" ? 10 : 14;
-  return {
+  return supplement({
     campus: c,
     notices: [
       notice(c, "N1", "returning", "2027-01-" + n),
@@ -69,7 +73,7 @@ export function seed(c) {
     hits: 0,
     calls: 0,
     seq: 0,
-  };
+  });
 }
 function audit(s, action, id = "", who = s.actor) {
   s.audit.push([now(), s.campus, who, action, id]);
@@ -126,19 +130,19 @@ export function intake(s, request) {
   const t = allocate(s, text.trim(), channel);
   t.key = key;
   audit(s, "Receipt issued", t.id);
-  const hostel = /hostel/i.test(text);
-  if (
-    /deadline|last date|clos(es|ing)|due date/i.test(text) &&
-    /registr|hostel/i.test(text) &&
-    !/open|begin|start|block|debit|fee|payment|eligib|disciplin|approv|financial aid|grade|scholarship/i.test(
-      text,
-    )
-  ) {
-    t.topic = hostel ? "hostel" : "registration";
+  const match = resolveQuestion(t.text);
+  if (match) {
+    supplement(s);
+    t.office = match.office;
+    if (!match.topic) {
+      refer(s, t, match.reason);
+      return t;
+    }
+    t.topic = match.topic;
     t.issue = "information";
     const student = s.students[s.student];
     if (!student.topics.includes(t.topic)) student.topics.push(t.topic);
-    if (!hostel) {
+    if (t.topic === "registration") {
       t.status = "Which cohort applies?";
       t.next = "Choose your cohort";
       history(s, t, "Requested cohort");
@@ -151,6 +155,15 @@ export function intake(s, request) {
     route(s, t, t.prediction?.issue ?? "unclear");
   }
   return t;
+}
+function refer(s, t, reason) {
+  t.status = "No current evidence";
+  t.issue = "review";
+  t.owner = t.office || "General Helpdesk";
+  t.next = reason;
+  t.mode = "";
+  t.evidence = [];
+  history(s, t, t.status + " · Routed to " + t.owner);
 }
 function eligible(s, t, cohort) {
   return s.notices.filter(
@@ -169,8 +182,21 @@ function answer(s, t, cohort) {
   t.owner = "General Helpdesk";
   t.evidence = docs.map((n) => ({ id: n.id, v: n.version }));
   t.mode = "";
-  if (!docs.length || new Set(docs.map((n) => n.date)).size > 1) {
-    t.status = docs.length ? "Conflicting notices" : "No current evidence";
+  delete t.answer;
+  if (!docs.length) {
+    const expired = s.notices.some(
+      (n) => n.campus === s.campus && n.topic === t.topic && n.validUntil < day,
+    );
+    return refer(
+      s,
+      t,
+      expired
+        ? "The matching notice has expired. Staff will confirm the current policy."
+        : "No current notice matches this request. Staff will review it.",
+    );
+  }
+  if (new Set(docs.map((n) => n.passage)).size > 1) {
+    t.status = "Conflicting notices";
     t.next = "Send to registrar";
     history(s, t, t.status);
     return;
@@ -181,13 +207,17 @@ function answer(s, t, cohort) {
     docs.map((n) => [n.id, n.version]),
   ]);
   let hit = s.cache[cacheKey];
+  if (hit && (hit.campus !== s.campus || hit.passage !== docs[0].passage))
+    hit = null;
   if (hit) s.hits++;
+  t.answer = hit?.passage ?? docs[0].passage;
   if (Object.keys(s.cache).length >= 256)
     delete s.cache[Object.keys(s.cache)[0]];
   s.cache[cacheKey] = {
     campus: s.campus,
     refs: t.evidence,
     date: docs[0].date,
+    passage: t.answer,
   };
   t.mode = s.switches.ai
     ? "Verified fallback"
@@ -196,7 +226,15 @@ function answer(s, t, cohort) {
       : "Verified answer";
   t.status = "Answered";
   t.next = "Read the supporting notice";
-  history(s, t, t.mode + " · " + cohort);
+  history(
+    s,
+    t,
+    t.mode +
+      " · " +
+      cohort +
+      " · " +
+      docs.map((n) => n.id + " v" + n.version).join(", "),
+  );
 }
 function revise(s, conflict) {
   let n = s.notices.find((n) => n.id === "N2");
@@ -205,6 +243,7 @@ function revise(s, conflict) {
     s.notices.push(notice(s.campus, "N3", "first-year", "2027-01-25"));
   } else {
     n.version++;
+    n.effective = day;
     n.date = "2027-01-" + String(10 + ((Number(n.date.slice(-2)) - 9) % 14));
     n.passage = passage(n.topic, n.audience, n.date);
   }
@@ -252,7 +291,7 @@ function tick(s) {
   }
 }
 function transfer(s, t) {
-  if (t.owner !== "Finance" || t.transfer) return;
+  if (t.owner !== "Finance" || t.transfer || t.issue === "review") return;
   t.transfer = {
     id: s.campus + "/" + t.id + "/" + t.version,
     stage: "queued",
@@ -295,7 +334,12 @@ function runBatch(s) {
   for (const p of s.students.filter((p) => p.opt)) {
     for (const topic of p.topics) {
       let ns = eligible(s, { topic }, p.cohort);
-      if (!ns.length || new Set(ns.map((n) => n.date)).size !== 1) continue;
+      if (
+        !ns.length ||
+        !ns[0].date ||
+        new Set(ns.map((n) => n.date)).size !== 1
+      )
+        continue;
       let days = (Date.parse(ns[0].date) - Date.parse(day)) / 86400000;
       if (days >= 0 && days <= 7)
         s.suggestions.push(

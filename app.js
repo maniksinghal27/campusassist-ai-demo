@@ -701,7 +701,14 @@ function highlight() {
   const active =
     pages.findLast((p) => p.getBoundingClientRect().top <= innerHeight / 2) ??
     pages[0];
-  for (const page of pages) page.classList.toggle("on", page === active);
+  // Animate a page in as soon as it enters the screen, not only once centred.
+  for (const page of pages) {
+    const box = page.getBoundingClientRect();
+    page.classList.toggle(
+      "seen",
+      box.top < innerHeight * 0.85 && box.bottom > innerHeight * 0.15,
+    );
+  }
   for (const link of document.querySelectorAll("nav a")) {
     if (link.hash === "#/" + active.dataset.page)
       link.setAttribute("aria-current", "page");
@@ -715,11 +722,11 @@ function highlight() {
   }, 200);
 }
 function pan() {
+  const scene = $("scene");
   const room = document.documentElement.scrollHeight - innerHeight;
-  document.documentElement.style.setProperty(
-    "--pan",
-    (room > 0 ? Math.min(100, (100 * scrollY) / room) : 0) + "%",
-  );
+  const progress = room > 0 ? Math.min(1, scrollY / room) : 0;
+  const shift = progress * Math.max(0, scene.offsetHeight - innerHeight);
+  scene.style.transform = `translate3d(-50%, ${-shift}px, 0)`;
 }
 function scrollToPage() {
   const active =
@@ -728,39 +735,22 @@ function scrollToPage() {
   pan();
   highlight();
 }
+// Update at most once per frame while scrolling.
+let scrollQueued = false;
 addEventListener(
   "scroll",
   () => {
-    pan();
-    highlight();
+    if (scrollQueued) return;
+    scrollQueued = true;
+    requestAnimationFrame(() => {
+      scrollQueued = false;
+      pan();
+      highlight();
+    });
   },
   { passive: true },
 );
-// One wheel or trackpad gesture moves one page. Tall pages scroll first.
-let lastWheel = 0;
-addEventListener(
-  "wheel",
-  (e) => {
-    if (
-      $("app").hidden ||
-      e.ctrlKey ||
-      matchMedia("(max-width: 760px)").matches ||
-      Math.abs(e.deltaY) <= Math.abs(e.deltaX) ||
-      e.target.closest("#side, .history, textarea, dialog")
-    )
-      return;
-    const down = e.deltaY > 0;
-    const index = pages.findIndex((p) => p.classList.contains("on"));
-    const box = pages[index]?.getBoundingClientRect();
-    const next = pages[index + (down ? 1 : -1)];
-    const fresh = e.timeStamp - lastWheel > 180;
-    lastWheel = e.timeStamp;
-    if (!next || (down ? box.bottom > innerHeight + 2 : box.top < -2)) return;
-    e.preventDefault();
-    if (fresh) next.scrollIntoView();
-  },
-  { passive: false },
-);
+addEventListener("resize", pan);
 // Following the same link twice fires no hashchange, so scroll directly.
 function go(name) {
   if (location.hash === "#/" + name) scrollToPage();
@@ -782,8 +772,8 @@ $("home").onclick = () => {
   clearTimeout(hashTimer);
   history.replaceState(null, "", location.pathname);
   route();
-  document.documentElement.style.removeProperty("--pan");
   scrollTo({ top: 0, behavior: "instant" });
+  $("scene").style.transform = "";
 };
 $("search").onsubmit = (e) => {
   e.preventDefault();

@@ -118,6 +118,11 @@ export function start(file, port = 0) {
       readFileSync(new URL(name, import.meta.url), "utf8"),
     ]),
   );
+  for (const theme of ["dark", "light"])
+    for (const edge of ["top", "bottom"]) {
+      const name = `assets/${theme}-${edge}.webp`;
+      assets.set("/" + name, readFileSync(new URL(name, import.meta.url)));
+    }
   const server = createServer(async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Content-Type", "application/json");
@@ -129,6 +134,8 @@ export function start(file, port = 0) {
           res.setHeader("Content-Type", "text/html; charset=utf-8");
         else if (path.endsWith(".js"))
           res.setHeader("Content-Type", "text/javascript");
+        else if (path.endsWith(".webp"))
+          res.setHeader("Content-Type", "image/webp");
         const content = assets.get(path);
         return res.end(
           path === "/index.html"

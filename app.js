@@ -665,14 +665,29 @@ function setControlLayout() {
 }
 setControlLayout();
 narrowLayout.addEventListener("change", setControlLayout);
-const sceneToggle = $("sceneToggle");
-sceneToggle.onclick = () => {
-  const paused = $("login").classList.toggle("motion-paused");
-  const label = paused
-    ? "Resume landscape animation"
-    : "Pause landscape animation";
-  sceneToggle.setAttribute("aria-label", label);
-  sceneToggle.title = label;
+const themeKey = "campusassist.theme";
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = "Switch to " + (theme === "dark" ? "light" : "dark") + " mode";
+  $("theme").setAttribute("aria-label", label);
+  $("theme").title = label;
+}
+try {
+  setTheme(localStorage.getItem(themeKey) === "light" ? "light" : "dark");
+} catch {
+  /* Browser storage can be disabled. */
+}
+$("theme").onclick = () => {
+  const theme =
+    document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  if (document.startViewTransition)
+    document.startViewTransition(() => setTheme(theme));
+  else setTheme(theme);
+  try {
+    localStorage.setItem(themeKey, theme);
+  } catch {
+    /* The choice still applies to this visit. */
+  }
 };
 const pages = [...document.querySelectorAll("[data-page]")];
 function scrollToPage() {

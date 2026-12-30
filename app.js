@@ -65,7 +65,7 @@ const now = () => Date.now(),
     '<button data-act="' + act + '">' + label + "</button>";
 function sourceButton(n) {
   return (
-    '<button data-source="' +
+    '<button type="button" data-source="' +
     esc(n.id) +
     '" data-version="' +
     n.version +

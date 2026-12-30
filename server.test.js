@@ -179,3 +179,17 @@ test("the landing page loads its versioned module and opens without email", asyn
     assert.match(response.headers.get("content-type"), /javascript/);
   }
 });
+
+test("PDF results stay outside the ticket form and link to the indexed page", async (t) => {
+  const { url } = await setup(t);
+  const page = await (await fetch(url)).text();
+  const intake = page.split('<form id="intake">')[1].split("</form>")[0];
+  assert.match(intake, /id="pdfSearch" type="button"/);
+  assert.doesNotMatch(intake, /id="matches"/);
+  assert.match(page, /<\/form>\s*<div id="matches"/);
+  const index = await (await fetch(new URL("assets/passages.json", url))).json();
+  assert.equal(index["VIT-A/S1/1"].page, 7);
+  const pdf = await fetch(new URL("assets/VIT-A.pdf", url));
+  assert.equal(pdf.headers.get("content-type"), "application/pdf");
+  assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0,5).toString(), "%PDF-");
+});

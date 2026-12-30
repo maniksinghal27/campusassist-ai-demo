@@ -196,6 +196,37 @@ export const scenarios = [
       ],
     ],
   },
+  {
+    name: "Document outage",
+    goal: "Keep a verified deadline available during an outage. Escalate uncached questions until the source recovers.",
+    steps: [
+      dateStep,
+      [
+        "Disconnect the source and repeat the question",
+        (s) => {
+          s.switches.documents = true;
+          firstYear(s);
+        },
+        (s, t) => s.hits === 1 && t.mode === "Verified snapshot",
+      ],
+      [
+        "Request an uncached scholarship checklist",
+        (s) => ask(s, "Which documents do I need for a scholarship?"),
+        (s, t) =>
+          !t.answer &&
+          t.owner === "Scholarships" &&
+          t.status === "No current evidence",
+      ],
+      [
+        "Restore the source and repeat the lookup",
+        (s) => {
+          s.switches.documents = false;
+          ask(s, "Which documents do I need for a scholarship?");
+        },
+        (s, t) => t.status === "Answered" && t.evidence[0].id === "S1",
+      ],
+    ],
+  },
 ];
 function correct(s, owner, reason) {
   const t = s.cases[s.selected];
@@ -255,7 +286,14 @@ export function experiment(index, campus) {
       run(s);
       const t = s.cases[s.selected];
       let detail = t
-        ? [t.id, t.owner, t.status, t.answer || t.next].join(" · ")
+        ? [
+            t.id,
+            t.owner,
+            t.status,
+            t.mode === "Verified snapshot"
+              ? "Verified snapshot · " + t.answer
+              : t.answer || t.next,
+          ].join(" · ")
         : s.audit.at(-1)[3];
       if (t?.transfer)
         detail +=

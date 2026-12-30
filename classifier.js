@@ -106,11 +106,20 @@ function classify(text, keyword) {
     );
   const mixed =
     /\b(fees?|paid|payment|debited|charged)\b/i.test(text) &&
-    /registr|enrol/i.test(text);
+    /regist|enrol/i.test(text);
   const transfer =
     mixed &&
     /debit|paid|charged|payment/i.test(text) &&
-    /block/i.test(text) &&
+    (/block/i.test(text) ||
+      (/paid|debited|charged|deducted|payment (?:succeeded|went through|confirmed)/i.test(
+        text,
+      ) &&
+        /(?:cannot|can['’]t|unable to|couldn['’]t) (?:register|enrol)|registration (?:failed|unavailable)/i.test(
+          text,
+        ))) &&
+    !/\b(?:not|never|haven['’]t|wasn['’]t) (?:yet )?(?:paid|debited|charged)|payment (?:failed|declined)/i.test(
+      text,
+    ) &&
     !/\b(not|never|no longer|isn't)\s+(?:still )?blocked/i.test(text);
   const accepted = keyword ? margin > 0 : best.score >= 0.16 && margin >= 0.07;
   let issue = accepted ? best.issue : "unclear";

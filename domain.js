@@ -209,6 +209,14 @@ function answer(s, t, cohort) {
   let hit = s.cache[cacheKey];
   if (hit && (hit.campus !== s.campus || hit.passage !== docs[0].passage))
     hit = null;
+  // During a source outage only a previously verified, still-current
+  // snapshot may be reused. Never turn a cold lookup into an answer.
+  if (s.switches.documents && !hit)
+    return refer(
+      s,
+      t,
+      "Document service unavailable. Staff will verify the notice.",
+    );
   if (hit) s.hits++;
   t.answer = hit?.passage ?? docs[0].passage;
   if (Object.keys(s.cache).length >= 256)
@@ -219,11 +227,13 @@ function answer(s, t, cohort) {
     date: docs[0].date,
     passage: t.answer,
   };
-  t.mode = s.switches.ai
-    ? "Verified fallback"
-    : hit
-      ? "Cached answer"
-      : "Verified answer";
+  t.mode = s.switches.documents
+    ? "Verified snapshot"
+    : s.switches.ai
+      ? "Verified fallback"
+      : hit
+        ? "Cached answer"
+        : "Verified answer";
   t.status = "Answered";
   t.next = "Read the supporting notice";
   history(

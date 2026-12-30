@@ -1,0 +1,218 @@
+{
+  "VIT-A/N1/1": {
+    "page": 1,
+    "title": "Course registration deadline",
+    "passage": "Course registration for returning students closes on 10 January 2027.",
+    "detail": "Use Academics > Registration to submit your course choices. Check the cohort before relying on a deadline."
+  },
+  "VIT-A/N2/1": {
+    "page": 2,
+    "title": "Course registration deadline",
+    "passage": "Course registration for first-year students closes on 12 January 2027.",
+    "detail": "Use Academics > Registration to submit your course choices. Check the cohort before relying on a deadline."
+  },
+  "VIT-A/H1/1": {
+    "page": 3,
+    "title": "Hostel application window",
+    "passage": "Hostel applications for all students close on 10 January 2027.",
+    "detail": "Submit a new application through Housing. This window does not cover cancellations or renewals."
+  },
+  "VIT-A/H2/1": {
+    "page": 4,
+    "title": "Hostel application checklist",
+    "passage": "Attach a student ID and a current enrolment letter to the hostel application.",
+    "detail": "Upload both files in the Housing portal. Keep the application number for follow-up."
+  },
+  "VIT-A/H3/1": {
+    "page": 5,
+    "title": "Applying for a room",
+    "passage": "Open Housing > New application, select a room preference and submit the form.",
+    "detail": "Room allocation is confirmed separately by Housing."
+  },
+  "VIT-A/H4/1": {
+    "page": 6,
+    "title": "Room change procedure",
+    "passage": "Submit a room change request at the residence desk with your current room number and reason.",
+    "detail": "Stay in the assigned room until Housing confirms a move."
+  },
+  "VIT-A/S1/1": {
+    "page": 7,
+    "title": "Scholarship application documents",
+    "passage": "Include your enrolment letter, latest marksheet and household income certificate.",
+    "detail": "The scholarship committee reviews each application. A complete file does not guarantee an award."
+  },
+  "VIT-A/S2/1": {
+    "page": 8,
+    "title": "Scholarship application deadline",
+    "passage": "Scholarship applications close on 20 January 2027.",
+    "detail": "Submit the completed file through Student Services. Renewal applications follow a separate schedule."
+  },
+  "VIT-A/F1/1": {
+    "page": 9,
+    "title": "Tuition payment deadline",
+    "passage": "Spring tuition payments are due on 15 January 2027.",
+    "detail": "This notice covers tuition only. Residence and transport charges follow separate schedules."
+  },
+  "VIT-A/F2/1": {
+    "page": 10,
+    "title": "Downloading a tuition receipt",
+    "passage": "In Finance > Payment history, select the settled transaction and choose Download receipt.",
+    "detail": "A receipt appears only after the bank confirms settlement."
+  },
+  "VIT-A/F3/1": {
+    "page": 11,
+    "title": "Finance enquiries",
+    "passage": "Visit the Finance counter in Administration Hall, room 104, on weekdays from 10 am to 4 pm.",
+    "detail": "Bring your student ID. Do not share card or bank details in a ticket."
+  },
+  "VIT-A/T1/1": {
+    "page": 12,
+    "title": "Bus pass checklist",
+    "passage": "Bring your student ID, a passport photo and proof of address to the Transport desk.",
+    "detail": "First-time applicants must select their boarding stop at the desk."
+  },
+  "VIT-A/T2/1": {
+    "page": 13,
+    "title": "Bus pass application deadline",
+    "passage": "New bus pass applications close on 18 January 2027.",
+    "detail": "This window covers new passes only. Renewals are handled separately."
+  },
+  "VIT-A/M1/1": {
+    "page": 14,
+    "title": "Duplicate marksheets",
+    "passage": "Request a duplicate marksheet under Exams > Document requests and select the semester.",
+    "detail": "The examinations office checks your identity before issuing a copy."
+  },
+  "VIT-A/A1/1": {
+    "page": 15,
+    "title": "Attendance corrections",
+    "passage": "Report an attendance error to the course instructor within three working days of the class.",
+    "detail": "Include the course code, class date and supporting evidence. The instructor decides the correction."
+  },
+  "VIT-A/R1/1": {
+    "page": 16,
+    "title": "Course changes",
+    "passage": "Use Academics > Add or drop, choose the module and send the change for adviser review.",
+    "detail": "Your original timetable remains in effect until the change is confirmed."
+  },
+  "VIT-A/R2/1": {
+    "page": 17,
+    "title": "Registrar enquiries",
+    "passage": "The Registrar desk is in Student Services, room 201, weekdays from 9 am to 3 pm.",
+    "detail": "Include your ticket number when following up on a registration issue."
+  },
+  "VIT-A/H0/1": {
+    "page": 18,
+    "title": "Previous hostel intake",
+    "passage": "Autumn applications opened on 1 July 2026.",
+    "detail": "This circular applied only to the autumn intake."
+  },
+  "VIT-B/N1/1": {
+    "page": 1,
+    "title": "Course registration deadline",
+    "passage": "Course registration for returning students closes on 14 January 2027.",
+    "detail": "Use Academics > Registration to submit your course choices. Check the cohort before relying on a deadline."
+  },
+  "VIT-B/N2/1": {
+    "page": 2,
+    "title": "Course registration deadline",
+    "passage": "Course registration for first-year students closes on 16 January 2027.",
+    "detail": "Use Academics > Registration to submit your course choices. Check the cohort before relying on a deadline."
+  },
+  "VIT-B/H1/1": {
+    "page": 3,
+    "title": "Hostel application window",
+    "passage": "Hostel applications for all students close on 10 January 2027.",
+    "detail": "Submit a new application through Housing. This window does not cover cancellations or renewals."
+  },
+  "VIT-B/H2/1": {
+    "page": 4,
+    "title": "Hostel application checklist",
+    "passage": "Attach a student ID and a current enrolment letter to the hostel application.",
+    "detail": "Upload both files in the Housing portal. Keep the application number for follow-up."
+  },
+  "VIT-B/H3/1": {
+    "page": 5,
+    "title": "Applying for a room",
+    "passage": "Open Housing > New application, select a room preference and submit the form.",
+    "detail": "Room allocation is confirmed separately by Housing."
+  },
+  "VIT-B/H4/1": {
+    "page": 6,
+    "title": "Room change procedure",
+    "passage": "Submit a room change request at the residence desk with your current room number and reason.",
+    "detail": "Stay in the assigned room until Housing confirms a move."
+  },
+  "VIT-B/S1/1": {
+    "page": 7,
+    "title": "Scholarship application documents",
+    "passage": "Include your enrolment letter, latest marksheet and household income certificate.",
+    "detail": "The scholarship committee reviews each application. A complete file does not guarantee an award."
+  },
+  "VIT-B/S2/1": {
+    "page": 8,
+    "title": "Scholarship application deadline",
+    "passage": "Scholarship applications close on 20 January 2027.",
+    "detail": "Submit the completed file through Student Services. Renewal applications follow a separate schedule."
+  },
+  "VIT-B/F1/1": {
+    "page": 9,
+    "title": "Tuition payment deadline",
+    "passage": "Spring tuition payments are due on 15 January 2027.",
+    "detail": "This notice covers tuition only. Residence and transport charges follow separate schedules."
+  },
+  "VIT-B/F2/1": {
+    "page": 10,
+    "title": "Downloading a tuition receipt",
+    "passage": "In Finance > Payment history, select the settled transaction and choose Download receipt.",
+    "detail": "A receipt appears only after the bank confirms settlement."
+  },
+  "VIT-B/F3/1": {
+    "page": 11,
+    "title": "Finance enquiries",
+    "passage": "Visit the Finance counter in Administration Hall, room 104, on weekdays from 10 am to 4 pm.",
+    "detail": "Bring your student ID. Do not share card or bank details in a ticket."
+  },
+  "VIT-B/T1/1": {
+    "page": 12,
+    "title": "Bus pass checklist",
+    "passage": "Bring your student ID, a passport photo and proof of address to the Transport desk.",
+    "detail": "First-time applicants must select their boarding stop at the desk."
+  },
+  "VIT-B/T2/1": {
+    "page": 13,
+    "title": "Bus pass application deadline",
+    "passage": "New bus pass applications close on 18 January 2027.",
+    "detail": "This window covers new passes only. Renewals are handled separately."
+  },
+  "VIT-B/M1/1": {
+    "page": 14,
+    "title": "Duplicate marksheets",
+    "passage": "Request a duplicate marksheet under Exams > Document requests and select the semester.",
+    "detail": "The examinations office checks your identity before issuing a copy."
+  },
+  "VIT-B/A1/1": {
+    "page": 15,
+    "title": "Attendance corrections",
+    "passage": "Report an attendance error to the course instructor within three working days of the class.",
+    "detail": "Include the course code, class date and supporting evidence. The instructor decides the correction."
+  },
+  "VIT-B/R1/1": {
+    "page": 16,
+    "title": "Course changes",
+    "passage": "Use Academics > Add or drop, choose the module and send the change for adviser review.",
+    "detail": "Your original timetable remains in effect until the change is confirmed."
+  },
+  "VIT-B/R2/1": {
+    "page": 17,
+    "title": "Registrar enquiries",
+    "passage": "The Registrar desk is in Student Services, room 201, weekdays from 9 am to 3 pm.",
+    "detail": "Include your ticket number when following up on a registration issue."
+  },
+  "VIT-B/H0/1": {
+    "page": 18,
+    "title": "Previous hostel intake",
+    "passage": "Autumn applications opened on 1 July 2026.",
+    "detail": "This circular applied only to the autumn intake."
+  }
+}

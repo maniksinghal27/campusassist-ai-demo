@@ -107,6 +107,29 @@ const challenge = {
   ],
 };
 
+// Regression cases derived from observed failure modes, not a blind holdout.
+const boundary = {
+  payment: [
+    "My payment went through but I cannot register",
+    "Paid but unable to register",
+    "I was charged but can't enrol",
+  ],
+  registration: [
+    "I cannot register for a course",
+    "Unable to enrol for classes",
+    "My course registration failed",
+  ],
+  housing: [
+    "My accommodation needs maintenance",
+    "Roommate issue in my dorm",
+    "Hostel allotment missing",
+  ],
+  unclear: [
+    "I have not paid and cannot register",
+    "My payment went through and I can register",
+    "Is my registration blocked if my payment failed?",
+  ],
+};
 export function evaluate(set, classify) {
   const errors = [];
   const classes = Object.keys(set);
@@ -132,15 +155,30 @@ export function evaluate(set, classify) {
       }
     }
   }
-  return { total, correct, assigned, wrongOffice, deferred, confusion, errors };
+  const precision = assigned ? (assigned - wrongOffice) / assigned : null;
+  const coverage = total ? assigned / total : 0;
+  return {
+    total,
+    correct,
+    assigned,
+    wrongOffice,
+    deferred,
+    precision,
+    coverage,
+    confusion,
+    errors,
+  };
 }
 export function comparison() {
-  return Object.entries({ Original: prompts, Challenge: challenge }).flatMap(
-    ([name, set]) =>
-      [
-        ["Keyword overlap", keywordBaseline],
-        ["TF-IDF", predict],
-      ].map(([method, score]) => ({ name, method, ...evaluate(set, score) })),
+  return Object.entries({
+    Original: prompts,
+    Challenge: challenge,
+    Regression: boundary,
+  }).flatMap(([name, set]) =>
+    [
+      ["Keyword overlap", keywordBaseline],
+      ["TF-IDF", predict],
+    ].map(([method, score]) => ({ name, method, ...evaluate(set, score) })),
   );
 }
 if (import.meta.main) {

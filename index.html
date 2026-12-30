@@ -20,7 +20,7 @@
       }
       :root[data-theme="light"] {
         color-scheme: light;
-        --bg: #cbb19a; --panel: #f6efe4ed; --card: #fbf6eee6; --field: #fffaf3; --line: #6b5f4a30;
+        --bg: #f3ebe0; --panel: #f6efe4ed; --card: #fbf6eee6; --field: #fffaf3; --line: #6b5f4a30;
         --ink: #242a20; --muted: #5a5d4f; --accent: #56705f; --on-accent: #ffffff; --hover: #56705f1c;
         --side: #43483ae3; --side-ink: #f5efe3; --good: #3d6b4f; --bad: #9a3426;
         --art: url("./assets/light-scene.webp");
@@ -28,14 +28,14 @@
       }
       * { box-sizing: border-box; }
       [hidden] { display: none !important; }
-      body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font: 600 15px/1.55 "Segoe UI", system-ui, sans-serif; }
       /* One tall scene; --pan moves it from the sky to the landscape as you scroll. */
       body::before {
-        content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+        content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.7;
         background: var(--art) center var(--pan, 0%) / max(100%, 900px) auto no-repeat, var(--bg);
       }
       h1, h2, h3, p { margin: 0 0 9px; }
-      h1, h2 { font-family: Georgia, serif; font-weight: 400; line-height: 1.18; }
+      h1, h2 { font-family: Georgia, serif; font-weight: 700; line-height: 1.18; }
       h1 { font-size: clamp(30px, 3.5vw, 46px); }
       h2 { font-size: clamp(22px, 2vw, 28px); margin-bottom: 14px; }
       h3 { font-size: 15px; }
@@ -48,7 +48,8 @@
         border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--field); color: var(--ink);
       }
       input::placeholder, textarea::placeholder { color: var(--muted); }
-      button { cursor: pointer; font-weight: 600; }
+      button { cursor: pointer; font-weight: 700; }
+      b, strong { font-weight: 800; }
       button:hover { background: linear-gradient(var(--hover), var(--hover)), var(--field); }
       button:disabled { opacity: 0.55; cursor: default; }
       :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -100,7 +101,7 @@
       #side .links { flex-direction: column; }
       .links a { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 7px 10px; border-radius: 10px; text-decoration: none; }
       .links a:hover { background: var(--hover); }
-      .links a[aria-current] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+      .links a[aria-current] { background: var(--accent); color: var(--on-accent); font-weight: 800; }
 
       /* Content */
       .content { margin-left: 284px; min-width: 0; }

@@ -20,3 +20,4 @@ With Node.js 24 installed, run `npm start` and open [http://127.0.0.1:8080](http
 
 - [Sudiksha Kathuria](https://github.com/sudiksha-kathuria)
 - [Vian Mangal](https://github.com/vianmangal)
+- [Manik Singhal](https://github.com/maniksinghal27)

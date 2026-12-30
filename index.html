@@ -15,7 +15,7 @@
         --bg: #0e182b; --panel: #111c31e0; --card: #18253ecc; --field: #0c1527; --line: #f2d5c033;
         --ink: #f6efe7; --muted: #b8c2d8; --accent: #f6cdb4; --on-accent: #17213a; --hover: #ffffff17;
         --side: #0c1426d9; --side-ink: #eef1f8; --good: #9fd6ae; --bad: #ff9d9d;
-        --art-top: url("./assets/dark-top.webp"); --art-bottom: url("./assets/dark-bottom.webp");
+        --art: url("./assets/dark-scene.webp");
         --s1: #f7e6d4; --w1: #e9c3a8; --s2: #bfd6f1; --w2: #3f7ab3; --s3: #f1c0bf; --w3: #a94a5c;
       }
       :root[data-theme="light"] {
@@ -23,16 +23,16 @@
         --bg: #cbb19a; --panel: #f6efe4ed; --card: #fbf6eee6; --field: #fffaf3; --line: #6b5f4a30;
         --ink: #242a20; --muted: #5a5d4f; --accent: #56705f; --on-accent: #ffffff; --hover: #56705f1c;
         --side: #43483ae3; --side-ink: #f5efe3; --good: #3d6b4f; --bad: #9a3426;
-        --art-top: url("./assets/light-top.webp"); --art-bottom: url("./assets/light-bottom.webp");
+        --art: url("./assets/light-scene.webp");
         --s1: #f7ecdc; --w1: #e0a86b; --s2: #efddd1; --w2: #a9705c; --s3: #e6e5d9; --w3: #5d7a6c;
       }
       * { box-sizing: border-box; }
       [hidden] { display: none !important; }
       body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+      /* One tall scene; --pan moves it from the sky to the landscape as you scroll. */
       body::before {
         content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-        background: var(--art-top) top center / max(100%, 900px) auto no-repeat,
-          var(--art-bottom) bottom center / max(100%, 900px) auto no-repeat, var(--bg);
+        background: var(--art) center var(--pan, 0%) / max(100%, 900px) auto no-repeat, var(--bg);
       }
       h1, h2, h3, p { margin: 0 0 9px; }
       h1, h2 { font-family: Georgia, serif; font-weight: 400; line-height: 1.18; }
@@ -103,31 +103,40 @@
       .links a[aria-current] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 
       /* Content */
-      .content { margin-left: 284px; min-width: 0; padding-bottom: 150px; }
-      .content > header { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; width: fit-content; max-width: calc(100% - 90px); margin: 12px 76px 0 auto; padding: 8px 10px; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); backdrop-filter: blur(10px); font-size: 14px; }
+      .content { margin-left: 284px; min-width: 0; }
+      .content > header { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; width: fit-content; position: fixed; z-index: 5; top: 12px; right: 76px; max-width: calc(100% - 370px); padding: 8px 10px; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); backdrop-filter: blur(10px); font-size: 14px; }
       .user { display: flex; align-items: center; gap: 10px; min-width: 0; }
       .user div { min-width: 0; overflow-wrap: anywhere; }
       .user small { display: block; }
       #avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-weight: 700; }
       #home { display: flex; align-items: center; gap: 6px; font-size: 13px; }
       .tools { border-left: 1px solid var(--line); padding-left: 8px; }
-      .servicebar, #storage, main, footer { max-width: 1100px; margin-inline: auto; }
-      .servicebar, #storage { width: fit-content; max-width: calc(100% - 32px); background: var(--panel); padding: 5px 14px; font-size: 13px; }
-      .servicebar { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 16px; border-radius: 30px; }
-      #storage { margin-block: 8px 14px; border-radius: 14px; text-align: center; font-size: 12px; }
+      main, footer { max-width: 1100px; margin-inline: auto; }
+      .servicebar { position: fixed; z-index: 5; right: 16px; bottom: 12px; background: var(--panel); padding: 5px 14px; font-size: 13px; }
+      .servicebar { display: flex; gap: 14px; flex-wrap: wrap; border-radius: 30px; }
+      #storage { width: fit-content; max-width: 100%; margin: 0 auto 8px; padding: 5px 14px; border-radius: 14px; background: var(--panel); text-align: center; font-size: 12px; }
       #connection { border-left: 3px solid var(--muted); padding-left: 8px; font-weight: 650; }
       #connection[data-state="ready"] { border-color: var(--good); }
       #connection[data-state="error"] { border-color: var(--bad); }
-      #error:not(:empty) { max-width: 1060px; margin: 0 auto 12px; padding: 12px; border: 1px solid var(--bad); border-radius: 12px; background: var(--panel); color: var(--bad); }
+      #error:not(:empty) { position: fixed; z-index: 6; top: 84px; right: 16px; max-width: 520px; padding: 12px; border: 1px solid var(--bad); border-radius: 12px; background: var(--panel); color: var(--bad); }
       main { min-height: 55vh; padding: 0 clamp(16px, 3.2vw, 44px); }
       section { margin: 0 0 20px; padding: clamp(20px, 3vw, 36px); border: 1px solid var(--line); border-radius: 18px; background: var(--panel); backdrop-filter: blur(10px); }
       section p { max-width: 72ch; }
       main > div > h1, main > div > p { width: fit-content; padding: 6px 16px; border-radius: 14px; background: var(--panel); }
-      footer { margin-top: 24px; padding: 10px 16px; font-size: 13px; }
+      footer { padding: 10px 16px 56px; font-size: 13px; }
       footer .row { width: fit-content; max-width: 100%; margin: auto; padding: 8px 14px; border-radius: 14px; background: var(--panel); justify-content: center; }
-      [data-page] { scroll-margin-top: 16px; }
-      [data-page].on section { animation: arrive 0.24s ease-out; }
-      @keyframes arrive { from { transform: translateY(3px); } }
+
+      /* One page per screen, each animating in as it arrives. */
+      @media (min-width: 761px) {
+        html:has(#app:not([hidden])) { scroll-behavior: smooth; scroll-snap-type: y mandatory; }
+        [data-page] { min-height: 100svh; padding: 92px 0 56px; display: flex; flex-direction: column; justify-content: center; scroll-snap-align: start; scroll-snap-stop: always; }
+        footer { scroll-snap-align: end; }
+      }
+      [data-page] > * { opacity: 0; transform: translateY(56px) scale(0.97); transition: opacity 0.5s ease, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+      [data-page].on > * { opacity: 1; transform: none; }
+      [data-page].on > :nth-child(2) { transition-delay: 0.08s; }
+      [data-page].on > :nth-child(3) { transition-delay: 0.16s; }
+      [data-page].on > :nth-child(n + 4) { transition-delay: 0.24s; }
 
       /* Overview: the heading sits directly on the artwork. */
       .workspace-title { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 16px; min-height: 170px; margin-bottom: 20px; text-shadow: 0 1px 2px var(--bg), 0 0 18px var(--bg), 0 0 6px var(--bg); }
@@ -152,7 +161,7 @@
       .empty { border-top: 1px solid var(--line); padding-top: 18px; color: var(--muted); }
 
       /* Pages */
-      [data-page="demo"] section { min-height: calc(100svh - 190px); text-align: center; align-content: center; }
+      [data-page="demo"] section { text-align: center; }
       .guide-list { max-width: 780px; margin: 24px auto 0; text-align: left; font-size: 16px; }
       .guide-list a { font-weight: 650; text-underline-offset: 3px; }
       #intake { margin-top: 18px; }
@@ -207,7 +216,10 @@
         #side .links { flex-direction: row; flex-wrap: nowrap; overflow: auto; }
         #side .links a { flex: none; font-size: 13px; }
         .content { margin-left: 0; }
-        .content > header { justify-content: center; max-width: calc(100% - 20px); margin: 10px auto 0; }
+        [data-page] { padding-top: 16px; scroll-margin-top: 8px; }
+        .servicebar { position: static; width: fit-content; margin: 12px auto 0; }
+        #error:not(:empty) { position: static; margin: 10px; }
+        .content > header { position: static; justify-content: center; width: fit-content; max-width: calc(100% - 20px); margin: 10px auto 0; }
         .tools { justify-content: center; border: 0; padding: 0; }
         .tools a { padding: 6px 8px; }
         .summary-grid { gap: 6px; }
@@ -221,6 +233,7 @@
       }
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+        [data-page] > * { opacity: 1; transform: none; }
         ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
       }
     </style>
@@ -278,7 +291,7 @@
         <div class="links tools"><a href="#/health"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Health</span></a><a href="#/benchmark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 16v-4M12 16V8M16 16v-6"/></svg><span>Benchmark</span></a><a href="#/audit"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M8 3v4M16 3v4"/></svg><span>Audit log</span></a></div>
       </nav>
     </header>
-    <div class="servicebar"><span id="connection" role="status">Connecting</span><span id="syncTime"></span></div><p class="muted" id="storage"></p>
+    <div class="servicebar"><span id="connection" role="status">Connecting</span><span id="syncTime"></span></div>
     <div id="error" role="alert"></div>
     <main>
       <div data-page="overview">
@@ -291,7 +304,7 @@
         </div></section>
         <section class="recent"><h2>Recent tickets</h2><p class="muted" id="recentNote"></p><div id="recentTickets"></div></section>
       </div>
-      <div data-page="simulator" hidden>
+      <div data-page="simulator">
         <h1>Unforeseen simulator</h1>
         <p class="muted">Choose a scenario and follow each decision. Runs stay in this browser and leave your saved tickets untouched.</p>
         <div id="scenarios" class="row" aria-label="Choose a scenario"></div>
@@ -400,6 +413,7 @@
       </div>
     </main>
     <footer>
+      <p class="muted" id="storage"></p>
       <div class="row">
         <span
           >Staff retain all eligibility, academic, aid and discipline
@@ -410,6 +424,6 @@
     </div>
     </div>
     <dialog id="sourceDoc" class="source" aria-labelledby="sourceTitle"></dialog>
-    <script type="module" src="./app.js?v=themes-1"></script>
+    <script type="module" src="./app.js?v=scroll-1"></script>
   </body>
 </html>

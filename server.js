@@ -107,6 +107,9 @@ export function start(file, port = 0) {
     [
       "index.html",
       "app.js",
+      "search-worker.js",
+      "retrieval.js",
+      "assets/passages.json",
       "domain.js",
       "classifier.js",
       "notices.js",
@@ -122,6 +125,21 @@ export function start(file, port = 0) {
     const name = `assets/${theme}-scene.webp`;
     assets.set("/" + name, readFileSync(new URL(name, import.meta.url)));
   }
+  for (const name of [
+    "VIT-A.pdf",
+    "VIT-B.pdf",
+    "search/ort.wasm.min.js",
+    "search/ort-wasm-simd.wasm",
+    "search/vocab.txt",
+    "search/minilm.onnx",
+    "search/ORT-LICENSE",
+    "search/MiniLM-LICENSE",
+  ]) {
+    assets.set(
+      "/assets/" + name,
+      readFileSync(new URL("assets/" + name, import.meta.url)),
+    );
+  }
   const server = createServer(async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Content-Type", "application/json");
@@ -135,6 +153,14 @@ export function start(file, port = 0) {
           res.setHeader("Content-Type", "text/javascript");
         else if (path.endsWith(".webp"))
           res.setHeader("Content-Type", "image/webp");
+        else if (path.endsWith(".pdf"))
+          res.setHeader("Content-Type", "application/pdf");
+        else if (path.endsWith(".wasm"))
+          res.setHeader("Content-Type", "application/wasm");
+        else if (path.endsWith(".onnx"))
+          res.setHeader("Content-Type", "application/octet-stream");
+        else if (path.startsWith("/assets/search/"))
+          res.setHeader("Content-Type", "text/plain");
         const content = assets.get(path);
         return res.end(
           path === "/index.html"
@@ -167,13 +193,11 @@ export function start(file, port = 0) {
       res.end(JSON.stringify(storage.run(campus, cmd)));
     } catch (error) {
       const failed = error.code?.startsWith("ERR_SQLITE");
-      res
-        .writeHead(failed ? 503 : 400)
-        .end(
-          JSON.stringify({
-            error: failed ? "Storage unavailable" : error.message,
-          }),
-        );
+      res.writeHead(failed ? 503 : 400).end(
+        JSON.stringify({
+          error: failed ? "Storage unavailable" : error.message,
+        }),
+      );
     }
   });
   server.on("close", storage.close);

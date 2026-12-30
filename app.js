@@ -1,6 +1,7 @@
+import { pageFor, candidates, choose } from "./retrieval.js";
 import { experiment, scenarios, checks } from "./simulator.js";
 import { comparison } from "./evaluate.js";
-import { supplement, day } from "./notices.js";
+import { supplement, day, resolveQuestion } from "./notices.js";
 import { apply, attention, campuses, intake, seed } from "./domain.js";
 const $ = (id) => document.getElementById(id);
 const server = document.documentElement.dataset.storage === "sqlite";
@@ -75,6 +76,107 @@ function sourceButton(n) {
     " ↗</button>"
   );
 }
+let worker,
+  indexPromise,
+  searchRevision = 0;
+function pdfIndex() {
+  return (indexPromise ??= fetch("./assets/passages.json")
+    .then((r) => {
+      if (!r.ok) throw Error("PDF index unavailable");
+      return r.json();
+    })
+    .catch((e) => {
+      indexPromise = null;
+      throw e;
+    }));
+}
+function pdfLink(n, page) {
+  return (
+    '<a target="_blank" rel="noopener" href="./assets/' +
+    n.campus +
+    ".pdf#page=" +
+    page.page +
+    '">Open ' +
+    n.campus +
+    " PDF · page " +
+    page.page +
+    " ↗</a>"
+  );
+}
+function clearSearch() {
+  searchRevision++;
+  $("matches").replaceChildren();
+}
+$("question").addEventListener("input", clearSearch);
+function rankPDFs(query, documents) {
+  return new Promise((resolve, reject) => {
+    worker ??= new Worker("./search-worker.js");
+    const fail = () => {
+      clearTimeout(timer);
+      worker.terminate();
+      worker = null;
+      reject(Error("Model unavailable"));
+    };
+    const timer = setTimeout(fail, 45000);
+    worker.onerror = fail;
+    worker.onmessage = ({ data }) => {
+      if (!data) return fail();
+      clearTimeout(timer);
+      resolve(data);
+    };
+    worker.postMessage({
+      query: query.replace(/bursar(y|ies)/gi, "scholarship"),
+      documents,
+    });
+  });
+}
+$("pdfSearch").onclick = async () => {
+  const query = $("question").value.trim(),
+    result = $("matches");
+  if (!query) {
+    $("question").value = "";
+    return $("question").reportValidity();
+  }
+  const revision = ++searchRevision;
+  $("pdfSearch").disabled = true;
+  result.textContent = "Searching sample circulars on this device…";
+  const fallback =
+    ' <a href="#/notices">Browse approved notices</a> or submit your request for review.';
+  try {
+    const index = await pdfIndex();
+    if (revision !== searchRevision) return;
+    const docs = candidates(current, query, index);
+    if (resolveQuestion(query)?.topic === "registration") {
+      result.textContent =
+        "Registration dates depend on your cohort. Submit your question to choose first-year or returning students.";
+      return;
+    }
+    if (current.switches.ai) throw Error("Offline");
+    const ranked = docs.length ? await rankPDFs(query, docs) : [];
+    if (revision !== searchRevision) return;
+    const id = choose(ranked, candidates(current, query, index));
+    const n = current.notices.find((n) => n.id === id);
+    if (!n) {
+      result.innerHTML = "No clear, current PDF match." + fallback;
+      return;
+    }
+    result.innerHTML =
+      "<b>Related passage · " +
+      esc(n.title) +
+      "</b><p>" +
+      esc(n.passage) +
+      "</p>" +
+      pdfLink(n, pageFor(index, n)) +
+      " · " +
+      sourceButton(n);
+  } catch {
+    if (revision === searchRevision)
+      result.innerHTML = "Semantic search unavailable." + fallback;
+  } finally {
+    $("pdfSearch").disabled = false;
+  }
+};
+
 function showSource(id, version) {
   const n = current.notices.find(
     (row) => row.id === id && row.version === version,
@@ -106,6 +208,17 @@ function showSource(id, version) {
     (n.validUntil < day ? "Expired" : "Demo date " + day) +
     "</small>";
   dialog.showModal();
+  const link = document.createElement("p");
+  dialog.append(link);
+  pdfIndex()
+    .then((index) => {
+      const page = pageFor(index, n);
+      if (page) link.innerHTML = pdfLink(n, page);
+    })
+    .catch(() => {
+      link.textContent =
+        "PDF unavailable. The approved passage is shown above.";
+    });
 }
 function ticket(s, t) {
   if (!t)
@@ -274,7 +387,10 @@ function render() {
   let s = site(),
     t = s.cases[s.selected];
   renderOverview(s);
-  if (lab.s.campus !== s.campus) resetLab();
+  if (lab.s.campus !== s.campus) {
+    resetLab();
+    tourFrame();
+  }
   $("campus").value = s.campus;
   $("role").value = state.role;
   for (let k of ["ai", "office"]) $(k).checked = s.switches[k];
@@ -529,6 +645,13 @@ async function sync(cmd, select) {
     const previous = current?.campus === campus ? current.selected : null;
     const id = receipt?.id ?? select ?? previous;
     s.selected = Object.hasOwn(s.cases, id) ? id : (s.receipts.at(-1) ?? "");
+    if (
+      current?.campus !== s.campus ||
+      current?.switches.ai !== s.switches.ai ||
+      cmd ||
+      JSON.stringify(current?.notices) !== JSON.stringify(s.notices)
+    )
+      clearSearch();
     current = supplement(s);
     markSynced();
     $("error").textContent =
@@ -692,7 +815,11 @@ const pages = [...document.querySelectorAll("[data-page]")];
 // The simulator stays usable while tickets are loading or saving.
 function lockPages(locked) {
   for (const page of pages)
-    page.inert = locked && page.dataset.page !== "simulator";
+    page.inert =
+      locked &&
+      !["simulator", "demo", "plan", "architecture", "benchmark"].includes(
+        page.dataset.page,
+      );
 }
 let hashTimer;
 function highlight() {
@@ -793,8 +920,11 @@ document.querySelectorAll('#app a[href^="#/"]').forEach((link) => {
 let lab,
   selectedScenario = 0;
 const scenarioIcons = {
-  "Office outage": "M3 21h18M5 21V4h14v17M9 8h1m4 0h1M9 12h1m4 0h1M10 21v-5h4v5",
-  "Classifier outage": "M5 5h14v14H5zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m14 0h3M2 15h3m14 0h3M12 9v3m0 3h.01",
+  "Document outage": "M5 3h10l4 4v14H5zM14 3v6h5M9 13h6M9 17h4",
+  "Office outage":
+    "M3 21h18M5 21V4h14v17M9 8h1m4 0h1M9 12h1m4 0h1M10 21v-5h4v5",
+  "Classifier outage":
+    "M5 5h14v14H5zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m14 0h3M2 15h3m14 0h3M12 9v3m0 3h.01",
   "Conflicting dates": "M3 5h18v16H3zM3 10h18M8 3v4m8-4v4m-6 6 4 5m0-5-4 5",
   "Deadline revision": "M3 12a9 9 0 1 0 3-7L3 8m0-5v5h5m4 0v5l3 2",
   "Missing evidence": "M15 15l6 6M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M7 10h6",
@@ -877,13 +1007,136 @@ $("finish").onclick = () => {
 };
 $("restartLab").onclick = () => resetLab();
 $("scenarios").onclick = (e) => {
-  if (e.target.dataset.index !== undefined)
-    resetLab(Number(e.target.dataset.index));
+  const card = e.target.closest("[data-index]");
+  if (card) resetLab(Number(card.dataset.index));
 };
 resetLab();
+document.querySelectorAll("[data-run]").forEach((button) => {
+  button.onclick = () => {
+    resetLab(scenarios.findIndex((s) => s.name === button.dataset.run));
+    $("finish").click();
+    go("simulator");
+  };
+});
+// Execute the same isolated workflows as the simulator, never the hosted API.
+const tourStops = [
+  [
+    "A student pays but cannot register",
+    "Office outage",
+    1,
+    "Finance verifies the payment first. The student has a receipt and a responsible office.",
+  ],
+  [
+    "Registration is offline",
+    "Office outage",
+    3,
+    "Watch the attempts increase. A retry must never leave the case without an owner.",
+  ],
+  [
+    "The receiving office accepts",
+    "Office outage",
+    5,
+    "Delivery alone cannot change ownership. Acceptance completes the handoff.",
+  ],
+  [
+    "A deadline changes",
+    "Deadline revision",
+    3,
+    "The new edition invalidates the old answer. Open a notice in the helpdesk to inspect its passage.",
+  ],
+  [
+    "The document source fails",
+    "Document outage",
+    3,
+    "A previously verified deadline stays available. An uncached checklist goes to staff.",
+  ],
+  [
+    "The source recovers",
+    "Document outage",
+    4,
+    "A fresh lookup can cite the checklist again. This is why we build routing first and add recommendations last.",
+  ],
+];
+let elapsed = 0,
+  clockId;
+function tourFrame() {
+  const i = Math.min(5, Math.floor(elapsed / 15));
+  const [title, name, count, note] = tourStops[i];
+  const run = experiment(
+    scenarios.findIndex((s) => s.name === name),
+    state.campus,
+  );
+  for (const step of run.scenario.steps.slice(0, count ?? undefined))
+    run.advance();
+  const event = run.log.at(-1);
+  $("tourScene").innerHTML =
+    "<h3>" +
+    (i + 1) +
+    " / 6 · " +
+    esc(title) +
+    "</h3><p>" +
+    esc(note) +
+    "</p><p class='tourTrace'>" +
+    esc(event.failed ? "Check failed · " + event.detail : event.detail) +
+    "</p>";
+  if (i === 5) {
+    const source = document.createElement("a");
+    source.href = "./assets/" + run.s.campus + ".pdf#page=7";
+    source.target = "_blank";
+    source.rel = "noopener";
+    source.textContent = "Read the scholarship checklist · PDF p. 7";
+    $("tourScene").append(source);
+  }
+  $("tourPrev").disabled = i === 0;
+  $("tourNext").disabled = i === 5;
+}
+function tourTime() {
+  $("tourBar").value = elapsed;
+  $("tourTime").textContent = elapsed + " / 90 seconds";
+  $("tourPlay").textContent = clockId
+    ? "Pause"
+    : elapsed === 90
+      ? "Replay"
+      : elapsed
+        ? "Resume"
+        : "Start tour";
+}
+function pauseTour() {
+  clearInterval(clockId);
+  clockId = null;
+  tourTime();
+}
+$("tourPlay").onclick = () => {
+  if (clockId) return pauseTour();
+  if (elapsed === 90) elapsed = 0;
+  tourFrame();
+  clockId = setInterval(() => {
+    elapsed++;
+    if (elapsed === 90) return pauseTour();
+    if (elapsed % 15 === 0) tourFrame();
+    tourTime();
+  }, 1000);
+  tourTime();
+};
+function moveTour(delta) {
+  elapsed = 15 * (Math.min(5, Math.floor(elapsed / 15)) + delta);
+  pauseTour();
+  tourFrame();
+}
+$("tourPrev").onclick = () => moveTour(-1);
+$("tourNext").onclick = () => moveTour(1);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) pauseTour();
+});
+new IntersectionObserver(([entry]) => {
+  if (!entry.isIntersecting) pauseTour();
+}).observe($("tour"));
+tourFrame();
+tourTime();
+
 const results = comparison();
 $("routingReport").innerHTML =
-  "<table><thead><tr><th>Set</th><th>Method</th><th>Correct</th><th>Wrong route</th><th>Deferred</th></tr></thead><tbody>" +
+  "<table><thead><tr><th>Set</th><th>Method</th><th>Correct</th><th>Wrong route</th><th>Deferred</th><th>Precision</th><th>Coverage</th></tr></thead><tbody>" +
   results
     .map(
       (r) =>
@@ -899,6 +1152,11 @@ $("routingReport").innerHTML =
         r.wrongOffice +
         "</td><td>" +
         r.deferred +
+        "</td><td>" +
+        (r.precision === null ? "—" : (r.precision * 100).toFixed(1) + "%") +
+        "</td><td>" +
+        (r.coverage * 100).toFixed(1) +
+        "%" +
         "</td></tr>",
     )
     .join("") +
@@ -969,6 +1227,11 @@ try {
         )
       )
         return;
+      if (
+        fresh.switches.ai !== before.switches.ai ||
+        JSON.stringify(fresh.notices) !== JSON.stringify(before.notices)
+      )
+        clearSearch();
       current = supplement(fresh);
       render();
     } catch {

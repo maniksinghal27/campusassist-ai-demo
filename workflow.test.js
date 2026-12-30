@@ -95,7 +95,7 @@ test("scorers share safety rules, label vocabulary and evaluation coverage", () 
   const reports = comparison();
   assert.deepEqual(
     reports.map((r) => r.total),
-    [60, 60, 24, 24],
+    [60, 60, 24, 24, 12, 12],
   );
   for (const r of reports) {
     assert.equal(r.correct + r.deferred + r.wrongOffice, r.total);
@@ -128,4 +128,87 @@ test("ordinary current dates and unrelated closing actions stay distinct", () =>
     assert.equal(t.status, "No current evidence", q);
     assert.equal(t.answer, undefined);
   }
+});
+
+test("late exceptions and mixed financial cases respect human ownership", () => {
+  const s = seed("VIT-A");
+  assert.equal(ask(s, "When is the hostel deadline?").status, "Answered");
+  for (const text of [
+    "I missed the hostel deadline. Can I still apply?",
+    "Is housing still accepting applications after the deadline?",
+  ]) {
+    const t = ask(s, text);
+    assert.equal(t.owner, "Housing");
+    assert.equal(t.answer, undefined);
+  }
+  for (const text of [
+    "My payment went through but I cannot register",
+    "My payment went through but I cannot register?",
+    "I paid but can't enrol for classes",
+  ]) {
+    assert.equal(ask(s, text).owner, "Finance");
+  }
+  for (const text of [
+    "Payment made and registration is not blocked",
+    "I cannot register and have not paid",
+    "My payment went through and I can register",
+    "Can I register before payment?",
+  ]) {
+    assert.equal(ask(s, text).owner, "General Helpdesk", text);
+  }
+});
+
+import { readFileSync } from "node:fs";
+import { candidates, choose, pageFor } from "./retrieval.js";
+test("indexed PDF text and version must agree with the current campus", () => {
+  const index = JSON.parse(
+    readFileSync(new URL("./assets/passages.json", import.meta.url)),
+  );
+  for (const campus of campuses) {
+    const s = seed(campus);
+    for (const notice of s.notices)
+      assert.ok(pageFor(index, notice), notice.id);
+    const query = "Which documents do I need for a bursary?";
+    const docs = candidates(s, query, index);
+    assert.deepEqual(
+      docs.map((n) => n.id),
+      ["S1"],
+    );
+    assert.equal(choose([{ id: "S1", score: 0.76 }], docs), "S1");
+    assert.equal(choose([{ id: "S1", score: 0.21 }], docs), null);
+    assert.equal(
+      choose(
+        [
+          { id: "S1", score: 0.76 },
+          { id: "T1", score: 0.75 },
+        ],
+        docs,
+      ),
+      null,
+    );
+    for (const q of [
+      "Am I eligible for a scholarship?",
+      "I missed the hostel deadline",
+      "When can I renew a bus pass?",
+    ])
+      assert.deepEqual(candidates(s, q, index), []);
+    const n = s.notices.find((n) => n.id === "S1");
+    s.notices.push({ ...n, id: "other", passage: "Conflicting text" });
+    assert.deepEqual(candidates(s, query, index), []);
+    s.notices.pop();
+    n.version++;
+    assert.deepEqual(candidates(s, query, index), []);
+    n.version--;
+    n.campus = "other";
+    assert.deepEqual(candidates(s, query, index), []);
+  }
+});
+test("a document outage never substitutes a stale cache entry", () => {
+  const s = seed("VIT-A");
+  const q = "Which documents do I need for a scholarship?";
+  assert.ok(ask(s, q).answer);
+  s.switches.documents = true;
+  assert.equal(ask(s, q).mode, "Verified snapshot");
+  s.notices.find((n) => n.id === "S1").version++;
+  assert.equal(ask(s, q).answer, undefined);
 });

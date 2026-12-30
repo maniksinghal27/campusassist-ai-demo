@@ -207,7 +207,7 @@ export function resolveQuestion(input) {
   )
     return null;
   if (
-    /block|debit|charged|deduct|failed|paid|twice|not reflected|missing payment/.test(
+    /block|debit|charged|deduct|failed|paid|payment (?:went through|succeeded|confirmed)|twice|not reflected|missing payment/.test(
       q,
     )
   )
@@ -240,7 +240,7 @@ export function resolveQuestion(input) {
         : null;
   }
   if (
-    /cancel|withdraw|opt[ -]?out|de-register|deregister|dropping|adding|refund|renew|extend|extension|penalty|\blate\b|\brent\b|mess fee|waiver|appeal|reschedul|reject|reopen|re-open|waitlist|\b202[0-689]\b|next semester|summer|autumn|fall term|winter|previous year|last year|next year/.test(
+    /missed|after (?:the )?(?:deadline|cutoff)|still apply|exception|cancel|withdraw|opt[ -]?out|de-register|deregister|dropping|adding|refund|renew|extend|extension|penalty|\blate\b|\brent\b|mess fee|waiver|appeal|reschedul|reject|reopen|re-open|waitlist|\b202[0-689]\b|next semester|summer|autumn|fall term|winter|previous year|last year|next year/.test(
       q,
     )
   )

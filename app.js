@@ -80,7 +80,9 @@ let worker,
   indexPromise,
   searchRevision = 0;
 function pdfIndex() {
-  return (indexPromise ??= fetch("./assets/passages.json")
+  return (indexPromise ??= fetch("./assets/passages.json", {
+    signal: AbortSignal.timeout(3500),
+  })
     .then((r) => {
       if (!r.ok) throw Error("PDF index unavailable");
       return r.json();
@@ -108,19 +110,60 @@ function clearSearch() {
   $("matches").replaceChildren();
 }
 $("question").addEventListener("input", clearSearch);
-function rankPDFs(query, documents) {
-  return new Promise((resolve, reject) => {
-    worker ??= new Worker("./search-worker.js");
+let warmed,
+  modelReady = false;
+function warmSearch() {
+  if (warmed) return warmed;
+  $("modelState").textContent = "Preparing PDF search… You can ask now.";
+  warmed = new Promise((resolve, reject) => {
+    worker = new Worker("./search-worker.js?v=guided");
     const fail = () => {
       clearTimeout(timer);
-      worker.terminate();
-      worker = null;
-      reject(Error("Model unavailable"));
+      reject(Error("Search unavailable"));
     };
-    const timer = setTimeout(fail, 45000);
+    const timer = setTimeout(fail, 60000);
     worker.onerror = fail;
     worker.onmessage = ({ data }) => {
       if (!data) return fail();
+      if (data.progress) {
+        $("modelState").textContent = "Loading PDF search · " + data.progress;
+        return;
+      }
+      if (data.ready) {
+        clearTimeout(timer);
+        resolve(true);
+      }
+    };
+    worker.postMessage({ warm: true });
+  })
+    .then(() => {
+      modelReady = true;
+      $("modelState").textContent = "";
+      return true;
+    })
+    .catch(() => {
+      worker?.terminate();
+      worker = null;
+      warmed = null;
+      $("modelState").textContent = "Using approved notices and staff routing.";
+      return false;
+    });
+  return warmed;
+}
+function rankPDFs(query, documents) {
+  return new Promise((resolve, reject) => {
+    const fail = () => {
+      clearTimeout(timer);
+      worker?.terminate();
+      worker = null;
+      modelReady = false;
+      warmed = null;
+      reject(Error("Search unavailable"));
+    };
+    const timer = setTimeout(fail, 5000);
+    worker.onerror = fail;
+    worker.onmessage = ({ data }) => {
+      if (!Array.isArray(data)) return fail();
       clearTimeout(timer);
       resolve(data);
     };
@@ -130,36 +173,63 @@ function rankPDFs(query, documents) {
     });
   });
 }
-$("pdfSearch").onclick = async () => {
+async function searchQuestion(automatic) {
   const query = $("question").value.trim(),
     result = $("matches");
   if (!query) {
     $("question").value = "";
     return $("question").reportValidity();
   }
+  if (busy || $("pdfSearch").disabled) return;
+  // Known topics use the authoritative versioned lookup on the server. Never
+  // delay a report of a failed transaction while downloading the local model.
+  const exact = resolveQuestion(query);
+  if (
+    automatic &&
+    (exact ||
+      current.switches.ai ||
+      /block|debit|twice|refund|failed|charged|cannot|can't|unable|dispute|wrong|missing|not reflected|deduct|registration|enrol|urgent/i.test(
+        query,
+      ))
+  )
+    return submit(query);
   const revision = ++searchRevision;
-  $("pdfSearch").disabled = true;
-  result.textContent = "Searching sample circulars on this device…";
+  let found = false;
+  const buttons = document.querySelectorAll("#intake .primary,#pdfSearch");
+  buttons.forEach((b) => (b.disabled = true));
+  result.textContent = "Checking current notices…";
   const fallback =
-    ' <a href="#/notices">Browse approved notices</a> or submit your request for review.';
+    ' <a href="#/notices">Browse approved notices</a> or ask CampusAssist for staff help.';
   try {
-    const index = await pdfIndex();
-    if (revision !== searchRevision) return;
-    const docs = candidates(current, query, index);
-    if (resolveQuestion(query)?.topic === "registration") {
+    if (current.switches.ai) throw Error("Offline");
+    if (exact?.topic === "registration") {
       result.textContent =
-        "Registration dates depend on your cohort. Submit your question to choose first-year or returning students.";
+        "Ask CampusAssist to choose a cohort and check its registration deadline.";
       return;
     }
-    if (current.switches.ai) throw Error("Offline");
+    if (automatic && !modelReady) {
+      if (
+        navigator.connection?.saveData ||
+        !(await Promise.race([
+          warmSearch(),
+          new Promise((r) => setTimeout(() => r(false), 1200)),
+        ]))
+      )
+        return;
+    } else if (!automatic && !(await warmSearch())) throw Error("Offline");
+    if (revision !== searchRevision) return;
+    const index = await pdfIndex();
+    const docs = candidates(current, query, index);
     const ranked = docs.length ? await rankPDFs(query, docs) : [];
     if (revision !== searchRevision) return;
     const id = choose(ranked, candidates(current, query, index));
     const n = current.notices.find((n) => n.id === id);
-    if (!n) {
-      result.innerHTML = "No clear, current PDF match." + fallback;
+    if (!n || (automatic && ranked[0].score < 0.53)) {
+      if (!automatic)
+        result.innerHTML = "No clear, current PDF match." + fallback;
       return;
     }
+    found = true;
     result.innerHTML =
       "<b>Related passage · " +
       esc(n.title) +
@@ -169,13 +239,26 @@ $("pdfSearch").onclick = async () => {
       pdfLink(n, pageFor(index, n)) +
       " · " +
       sourceButton(n);
+    if (automatic) {
+      const review = document.createElement("button");
+      review.textContent = "Still need help? Send to staff";
+      review.onclick = () => submit(query, n.id);
+      result.append(" ", review);
+    }
+    result.scrollIntoView({ block: "nearest" });
+    return;
   } catch {
-    if (revision === searchRevision)
+    if (!automatic && revision === searchRevision)
       result.innerHTML = "Semantic search unavailable." + fallback;
   } finally {
-    $("pdfSearch").disabled = false;
+    buttons.forEach((b) => (b.disabled = false));
+    if (automatic && revision === searchRevision && !found) {
+      result.replaceChildren();
+      submit(query);
+    }
   }
-};
+}
+$("pdfSearch").onclick = () => searchQuestion(false);
 
 function showSource(id, version) {
   const n = current.notices.find(
@@ -236,16 +319,49 @@ function ticket(s, t) {
     "</div><p>" +
     esc(t.text) +
     "</p>";
+  if (
+    t.owner === "Finance" &&
+    t.issue !== "review" &&
+    !x &&
+    /regist|enrol/i.test(t.text)
+  ) {
+    html +=
+      '<div class="guideAction">' +
+      (!isStaff()
+        ? "<p>Finance needs to verify your payment. You can follow the staff side of this demo.</p>" +
+          button("as-finance", "Continue as Finance →")
+        : "<p>Verify the sample payment. Try an outage to see who keeps responsibility if delivery fails.</p>" +
+          button("simulate-transfer", "Verify and simulate an outage")) +
+      "</div>";
+  }
+  if (x?.paused)
+    html +=
+      '<div class="guideAction"><p>Registration is offline for this demo ticket. Finance still owns it.</p>' +
+      button("restore-transfer", "Restore Registration and retry") +
+      "</div>";
+  else if (x && x.stage !== "accepted" && s.switches.office)
+    html += button(
+      "reconnect",
+      "Reconnect the receiving office for this campus",
+    );
+  else if (x?.stage === "delivered" && !isStaff())
+    html += button("as-finance", "Continue as Registration →");
+  if (x?.stage === "accepted")
+    html +=
+      '<p class="good">Registration accepted the handoff. The original ticket and its history stay together.</p>' +
+      (isStaff() ? button("as-student", "Return to student view") : "");
   if (t.prediction) {
     const p = t.prediction;
     html +=
-      '<p class="muted">TF-IDF classifier · ' +
+      '<details><summary>How we chose the office</summary><p class="muted">TF-IDF classifier · ' +
       esc(p.rule) +
-      "<br>Closest topic: " +
-      esc(p.candidate) +
-      " · cosine similarity " +
-      esc(p.similarity) +
-      "</p>";
+      (p.similarity > 0
+        ? "<br>Closest topic: " +
+          esc(p.candidate) +
+          " · cosine similarity " +
+          esc(p.similarity)
+        : "") +
+      "</p></details>";
   }
   if (
     t.status === "Which cohort applies?" ||
@@ -284,15 +400,19 @@ function ticket(s, t) {
     if (t.next === "Send to registrar")
       html += button("registrar", "Send to registrar");
   }
+  if (t.status === "Answered")
+    html += button("review", "Still need help? Send to staff");
   if (x)
     html +=
-      "<p>Transfer " +
+      "<details><summary>Delivery attempts · " +
+      x.attempts +
+      "</summary><p>Transfer " +
       esc(x.id) +
       " · " +
       esc(x.stage) +
       " · attempts " +
       x.attempts +
-      "</p>";
+      "</p></details>";
   if (isStaff()) {
     if (t.owner === "Finance" && !x && t.issue !== "review")
       html += button("transfer", "Verify payment and request transfer");
@@ -307,7 +427,7 @@ function ticket(s, t) {
   }
   return (
     html +
-    "<details open><summary>Case history · v" +
+    "<details><summary>Case history · v" +
     t.version +
     '</summary><ol class="history">' +
     t.history
@@ -331,6 +451,7 @@ function renderOverview(s) {
   );
   const answered = cases.filter((t) => t.status === "Answered");
   $("overviewContext").textContent = s.campus + " / " + state.role;
+  $("stats").hidden = !cases.length;
   $("snapshot").innerHTML = [
     ["Saved tickets", cases.length],
     ["Pending transfers", pending.length],
@@ -394,7 +515,7 @@ function render() {
   $("campus").value = s.campus;
   $("role").value = state.role;
   for (let k of ["ai", "office"]) $(k).checked = s.switches[k];
-  $("heading").textContent = isStaff() ? "Staff workspace" : "Student helpdesk";
+  $("heading").textContent = isStaff() ? "Staff workspace" : "How can we help?";
   $("sourceWrap").hidden = !isStaff();
   $("count").textContent =
     s.receipts.length +
@@ -470,7 +591,7 @@ function staffOnly(title) {
   return (
     "<section><h2>" +
     title +
-    '</h2><p class="muted">This page is for staff. Set Workspace to Staff view in the workspace controls.</p></section>'
+    '</h2><p class="muted">Choose Staff workspace in the menu, then select Staff view.</p></section>'
   );
 }
 function staffPages(s) {
@@ -682,36 +803,41 @@ async function sync(cmd, select) {
   }
 }
 
-function submit(text) {
+function submit(text, reviewNotice) {
   text = text.trim();
   if (!text || busy) return;
   const channel = isStaff() ? $("source").value : "web";
   if (
     pending?.text !== text ||
     pending.channel !== channel ||
+    pending.reviewNotice !== reviewNotice ||
     pending.campus !== state.campus
   ) {
     pending = {
       action: "submit",
       key: crypto.randomUUID(),
+      reviewNotice,
       text,
       channel,
       campus: state.campus,
     };
   }
+  clearSearch();
   sync(pending);
 }
 $("intake").onsubmit = (e) => {
   e.preventDefault();
-  submit($("question").value);
+  searchQuestion(true);
 };
 $("campus").onchange = (e) => {
+  clearSearch();
   state.campus = e.target.value;
   limit = 18;
   $("question").value = $("lookup").value = "";
   sync();
 };
 $("role").onchange = (e) => {
+  clearSearch();
   state.role = e.target.value;
   render();
 };
@@ -746,6 +872,12 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]");
   if (!b) return;
   const action = b.dataset.act;
+  if (action === "as-finance" || action === "as-student") {
+    state.role = action === "as-student" ? "Student view" : "Staff view";
+    render();
+    return;
+  }
+  if (action === "reconnect") return sync({ action: "office", value: false });
   if (action === "cancel")
     return submit("When is the deadline to cancel my hostel room?");
   if (action === "scholarship")
@@ -781,12 +913,10 @@ try {
 } catch {
   /* Browser storage can be disabled. */
 }
-const narrowLayout = matchMedia("(max-width: 760px)");
-function setControlLayout() {
-  $("sideSettings").open = !narrowLayout.matches;
-}
-setControlLayout();
-narrowLayout.addEventListener("change", setControlLayout);
+$("changeView").onclick = () => {
+  $("sideSettings").open = true;
+  $("role").focus();
+};
 const themeKey = "campusassist.theme";
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
@@ -884,10 +1014,12 @@ function go(name) {
   else location.hash = "#/" + name;
 }
 function route() {
+  if (location.hash === "#/ask") history.replaceState(null, "", "#/overview");
   const open = pages.some((p) => location.hash === "#/" + p.dataset.page);
   $("login").hidden = open;
   $("app").hidden = !open;
   if (!open) return;
+  if (!navigator.connection?.saveData && !current?.switches.ai) warmSearch();
   lockPages(!current || busy);
   scrollToPage();
   $("welcome").textContent = "Demo workspace";
@@ -896,6 +1028,7 @@ function route() {
 }
 $("guestEntry").onclick = () => go("overview");
 $("home").onclick = () => {
+  clearSearch();
   clearTimeout(hashTimer);
   history.replaceState(null, "", location.pathname);
   route();
@@ -934,11 +1067,15 @@ const scenarioIcons = {
 function resetLab(index = selectedScenario) {
   selectedScenario = index;
   lab = experiment(index, state.campus);
+  const featured = [0, 2, 7];
+  if (!featured.includes(index))
+    $("moreScenarios").setAttribute("aria-expanded", "true");
   $("scenarios").innerHTML = scenarios
     .map(
       (item, i) =>
         '<button aria-pressed="' +
         (index === i) +
+        (featured.includes(i) ? "" : '" class="extra') +
         '" data-index="' +
         i +
         '">' +
@@ -947,8 +1084,25 @@ function resetLab(index = selectedScenario) {
         "</button>",
     )
     .join("");
+  showChoices();
   drawLab();
 }
+function showChoices() {
+  const expanded = $("moreScenarios").getAttribute("aria-expanded") === "true";
+  for (const b of $("scenarios").querySelectorAll(".extra"))
+    b.hidden = !expanded && b.getAttribute("aria-pressed") !== "true";
+  $("moreScenarios").textContent = expanded
+    ? "Show recommended scenarios"
+    : "Explore more scenarios";
+}
+$("moreScenarios").onclick = () => {
+  const b = $("moreScenarios");
+  b.setAttribute(
+    "aria-expanded",
+    String(b.getAttribute("aria-expanded") !== "true"),
+  );
+  showChoices();
+};
 function drawLab() {
   const { scenario, log, s } = lab;
   const failed = log.some((entry) => entry.failed);
@@ -1069,6 +1223,17 @@ function tourFrame() {
   for (const step of run.scenario.steps.slice(0, count ?? undefined))
     run.advance();
   const event = run.log.at(-1);
+  $("journey").replaceChildren(
+    ...tourStops.map(([label], j) => {
+      const b = document.createElement("button");
+      b.textContent = String(j + 1);
+      b.title = label;
+      b.setAttribute("aria-label", label);
+      if (i === j) b.setAttribute("aria-current", "step");
+      b.onclick = () => moveTour(j - i);
+      return b;
+    }),
+  );
   $("tourScene").innerHTML =
     "<h3>" +
     (i + 1) +
@@ -1079,6 +1244,32 @@ function tourFrame() {
     "</p><p class='tourTrace'>" +
     esc(event.failed ? "Check failed · " + event.detail : event.detail) +
     "</p>";
+  const trace = $("tourScene").querySelector(".tourTrace");
+  if (!event.failed) {
+    const t = run.s.cases[run.s.selected];
+    const change = [
+      "Finance owns the payment check",
+      "Finance still owns it after two failed attempts",
+      "Registration accepted responsibility",
+      run.log[0].detail.match(/\d+ January 2027/)?.[0] +
+        " → " +
+        t.answer?.match(/\d+ January 2027/)?.[0],
+      "Verified copy available · New question sent to Scholarships",
+      "Source restored · Checklist available",
+    ];
+    trace.innerHTML =
+      "<strong>" + esc(change[i]) + "</strong><br>" + esc(event.detail);
+  }
+  if (i === 1 || i === 4) {
+    const tryIt = document.createElement("button");
+    tryIt.textContent = "Try this outage in the simulator";
+    tryIt.onclick = () => {
+      pauseTour();
+      resetLab(scenarios.findIndex((s) => s.name === name));
+      go("simulator");
+    };
+    $("tourScene").append(tryIt);
+  }
   if (i === 5) {
     const source = document.createElement("a");
     source.href = "./assets/" + run.s.campus + ".pdf#page=7";
@@ -1250,7 +1441,10 @@ try {
       location.hash !== "#/simulator" &&
       !busy &&
       Object.values(current.cases).some(
-        (t) => t.transfer?.stage === "queued" && t.transfer.due <= now(),
+        (t) =>
+          t.transfer?.stage === "queued" &&
+          !t.transfer.paused &&
+          t.transfer.due <= now(),
       )
     )
       sync({ action: "tick" });

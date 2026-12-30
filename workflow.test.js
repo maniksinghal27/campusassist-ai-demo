@@ -212,3 +212,70 @@ test("a document outage never substitutes a stale cache entry", () => {
   s.notices.find((n) => n.id === "S1").version++;
   assert.equal(ask(s, q).answer, undefined);
 });
+
+test("ordinary questions reach evidence before routing, while disputes go to staff", () => {
+  const s = seed("VIT-A");
+  for (const [text, id] of [
+    ["I was marked absent but attended class", "A1"],
+    ["I need proof that I paid my tuition", "F2"],
+    ["Where can I download my fee receipt?", "F2"],
+  ]) {
+    const t = ask(s, text);
+    assert.equal(t.evidence?.[0]?.id, id);
+    apply(s, { action: "review", id: t.id, version: t.version });
+    assert.equal(t.owner, t.office);
+    assert.equal(t.status, "Awaiting staff review");
+    assert.equal(t.evidence[0].id, id);
+  }
+  assert.equal(
+    ask(s, "I paid twice and registration is blocked").owner,
+    "Finance",
+  );
+  assert.equal(ask(s, "Do I qualify for a scholarship?").owner, "Scholarships");
+  assert.equal(
+    ask(s, "Where can I collect my marksheet?").owner,
+    "Examinations",
+  );
+  assert.ok(!ask(s, "I paid twice and need proof of payment").answer);
+});
+
+test("guided outage pauses only the selected handoff until explicit restoration", () => {
+  const s = seed("VIT-A"),
+    t = ask(s, "I paid but registration is blocked");
+  const act = (action) => apply(s, { action, id: t.id, version: t.version });
+  act("simulate-transfer");
+  assert.equal(t.transfer.stage, "queued");
+  assert.equal(s.switches.office, false);
+  const other = ask(s, "I paid but registration is blocked");
+  apply(s, { action: "transfer", id: other.id, version: other.version });
+  assert.equal(other.transfer.stage, "delivered");
+  act("restart");
+  assert.equal(t.transfer.attempts, 1);
+  act("restore-transfer");
+  assert.equal(t.owner, "Finance");
+  assert.equal(t.transfer.stage, "delivered");
+  act("accept");
+  assert.equal(t.owner, "Registration");
+  assert.equal(t.transfer.stage, "accepted");
+});
+
+test("review uses a current campus office and cannot reuse another case's version", () => {
+  const s = seed("VIT-A");
+  const request = {
+    text: "Where can I get another copy of my exam results?",
+    key: "r1",
+    reviewNotice: "M1",
+  };
+  const t = intake(s, request);
+  assert.equal(t.owner, "Examinations");
+  assert.equal(t.status, "Awaiting staff review");
+  assert.equal(t.evidence[0].id, "M1");
+  const unknown = intake(s, { ...request, key: "r2", reviewNotice: "H0" });
+  assert.notEqual(unknown.owner, "Housing");
+  const a = ask(s, "When are my fees due?");
+  assert.throws(
+    () => apply(s, { action: "review", id: a.id, version: a.version - 1 }),
+    /changed/,
+  );
+  assert.equal(a.status, "Answered");
+});

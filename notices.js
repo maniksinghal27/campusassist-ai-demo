@@ -201,11 +201,39 @@ const closeTopics = {
 export function resolveQuestion(input) {
   const q = input.toLowerCase().replace(/\s+/g, " ");
   if (
+    /scholarship|bursary/.test(q) &&
+    /eligib|qualify|approv|can i get|will i get/.test(q)
+  )
+    return {
+      office: "Scholarships",
+      reason: "Scholarship staff must review eligibility.",
+    };
+  if (
     /eligib|disciplin|approv|financial aid|grade|expel|qualify|am i entitled|can i get a scholarship|will i get/.test(
       q,
     )
   )
     return null;
+  if (
+    !/block|failed|twice|refund|appeal|cancel|deadline|not paid|dispute|penalty|waiver|last year/.test(
+      q,
+    )
+  ) {
+    if (
+      /marked (?:me )?absent|recorded (?:as )?absent|attendance (?:is )?(?:incorrect|missing)/.test(
+        q,
+      )
+    )
+      return { topic: "attendance-fix", office: "Academic Office" };
+    if (
+      /tuition|fees?|payment/.test(q) &&
+      !/hostel|scholarship|transport|bus pass|exam|library|not received|missing/.test(
+        q,
+      ) &&
+      /proof (of|that)|download.*receipt|print.*receipt/.test(q)
+    )
+      return { topic: "fees-receipt", office: "Finance" };
+  }
   if (
     /block|debit|charged|deduct|failed|paid|payment (?:went through|succeeded|confirmed)|twice|not reflected|missing payment/.test(
       q,
@@ -282,6 +310,7 @@ export function resolveQuestion(input) {
     /how (do|can|to).*apply|where (can|do).*apply|how to submit/.test(q)
   )
     action = "apply";
+  if (!action && subject === "marks") return missing;
   if (!action) return null;
   if (action === "contact" && !/registrar|finance/.test(q)) return missing;
   if (action === "change" && subject === "housing" && !/room|dorm/.test(q))

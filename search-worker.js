@@ -1,17 +1,19 @@
 // Xenova/all-MiniLM-L6-v2, revision 751bff37182d3f1213fa05d7196b954e230abad9
 // Quantized ONNX export, Apache 2.0. ONNX Runtime Web 1.17.3 (MIT).
-// No queries leave this worker. Load only after an explicit PDF search.
+// No queries leave this worker. Warm after entering the workspace.
 importScripts("./assets/search/ort.wasm.min.js");
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.wasmPaths = new URL("./assets/search/", location.href).href;
 let ready;
 const vectors = new Map();
 async function init() {
+  postMessage({ progress: "vocabulary" });
   const response = await fetch("./assets/search/vocab.txt");
   if (!response.ok) throw Error("Missing vocabulary");
   const vocabulary = new Map(
     (await response.text()).split("\n").map((w, i) => [w, i]),
   );
+  postMessage({ progress: "model and runtime (33 MB)" });
   const model = await ort.InferenceSession.create(
     "./assets/search/minilm.onnx",
     {
@@ -65,9 +67,14 @@ async function encode(text) {
   const norm = Math.hypot(...vector);
   return vector.map((x) => x / norm);
 }
-onmessage = async ({ data: { query, documents } }) => {
+onmessage = async ({ data: { query, documents, warm } }) => {
   try {
     ready ??= init();
+    if (warm) {
+      await ready;
+      postMessage({ ready: true });
+      return;
+    }
     const q = await encode(query);
     const ranked = [];
     for (const { id, text } of documents) {

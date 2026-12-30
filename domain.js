@@ -131,6 +131,25 @@ export function intake(s, request) {
   t.key = key;
   audit(s, "Receipt issued", t.id);
   const match = resolveQuestion(t.text);
+  if (request.reviewNotice && !match) {
+    const source = s.notices.find(
+      (n) =>
+        n.id === request.reviewNotice &&
+        n.campus === s.campus &&
+        n.audience === "all" &&
+        n.effective <= day &&
+        n.validUntil >= day,
+    );
+    if (source) {
+      t.owner = source.office;
+      t.issue = "review";
+      t.evidence = [{ id: source.id, v: source.version }];
+      t.status = "Awaiting staff review";
+      t.next = "Staff will review the question and the suggested notice.";
+      history(s, t, "Student requested review by " + t.owner);
+      return t;
+    }
+  }
   if (match) {
     supplement(s);
     t.office = match.office;
@@ -277,9 +296,13 @@ function revise(s, conflict) {
 function tick(s) {
   for (const t of Object.values(s.cases)) {
     let x = t.transfer;
-    if (!x || x.stage !== "queued" || x.due > now()) continue;
+    if (!x || x.paused || x.stage !== "queued" || x.due > now()) continue;
     x.attempts++;
-    if (s.switches.office) {
+    if (s.switches.office || x.simulateFailure) {
+      if (x.simulateFailure) {
+        x.paused = true;
+        delete x.simulateFailure;
+      }
       x.due = now() + Math.min(15000, 1500 * x.attempts);
       history(
         s,
@@ -300,11 +323,12 @@ function tick(s) {
     }
   }
 }
-function transfer(s, t) {
+function transfer(s, t, simulateFailure = false) {
   if (t.owner !== "Finance" || t.transfer || t.issue === "review") return;
   t.transfer = {
     id: s.campus + "/" + t.id + "/" + t.version,
     stage: "queued",
+    simulateFailure,
     attempts: 0,
     start: now(),
     due: now(),
@@ -373,6 +397,9 @@ export function apply(s, cmd) {
   const t = s.cases[id];
   if (
     [
+      "simulate-transfer",
+      "restore-transfer",
+      "review",
       "first-year",
       "returning",
       "registrar",
@@ -422,6 +449,24 @@ export function apply(s, cmd) {
       t.status = "Awaiting registrar review";
       t.next = "Resolve conflicting or missing evidence";
       history(s, t, "Sent to registrar");
+      break;
+    case "review":
+      if (t.status !== "Answered")
+        throw Error("Only answered requests can be escalated.");
+      t.issue = "review";
+      t.owner = t.office || "General Helpdesk";
+      t.status = "Awaiting staff review";
+      t.next = "Staff will review the question and its supporting notice.";
+      history(s, t, "Student requested review by " + t.owner);
+      break;
+    case "simulate-transfer":
+      transfer(s, t, true);
+      break;
+    case "restore-transfer":
+      if (!t.transfer?.paused) throw Error("This handoff is not paused.");
+      delete t.transfer.paused;
+      t.transfer.due = now();
+      tick(s);
       break;
     case "transfer":
       transfer(s, t);

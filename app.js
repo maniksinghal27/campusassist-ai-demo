@@ -511,7 +511,7 @@ async function sync(cmd, select) {
   if (busy) return;
   busy = true;
   connection("pending", cmd ? "Saving changes" : "Refreshing tickets");
-  document.querySelector("main").inert = location.hash !== "#/simulator";
+  lockPages(true);
   document.querySelector("#controls").inert = true;
   document.querySelector(".switches").inert = true;
   const campus = state.campus;
@@ -552,8 +552,7 @@ async function sync(cmd, select) {
       error.message + " · Refresh to check saved tickets.";
   } finally {
     busy = false;
-    document.querySelector("main").inert =
-      !current && location.hash !== "#/simulator";
+    lockPages(!current);
     $("controls").inert = !current;
     document.querySelector(".switches").inert = false;
     $("ai").disabled = $("office").disabled = !current;
@@ -690,20 +689,68 @@ $("theme").onclick = () => {
   }
 };
 const pages = [...document.querySelectorAll("[data-page]")];
-function scrollToPage() {
+// The simulator stays usable while tickets are loading or saving.
+function lockPages(locked) {
+  for (const page of pages)
+    page.inert = locked && page.dataset.page !== "simulator";
+}
+let hashTimer;
+function highlight() {
+  if ($("app").hidden) return;
+  // The current page is the last one whose top has passed mid-screen.
   const active =
-    pages.find((p) => location.hash === "#/" + p.dataset.page) ?? pages[0];
+    pages.findLast((p) => p.getBoundingClientRect().top <= innerHeight / 2) ??
+    pages[0];
+  // Animate a page in as soon as it enters the screen, not only once centred.
   for (const page of pages) {
-    page.hidden = page !== active;
-    page.classList.toggle("on", page === active);
+    const box = page.getBoundingClientRect();
+    page.classList.toggle(
+      "seen",
+      box.top < innerHeight * 0.85 && box.bottom > innerHeight * 0.15,
+    );
   }
   for (const link of document.querySelectorAll("nav a")) {
     if (link.hash === "#/" + active.dataset.page)
       link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  window.scrollTo(0, 0);
+  // Record the page once scrolling settles.
+  clearTimeout(hashTimer);
+  hashTimer = setTimeout(() => {
+    if (!$("app").hidden)
+      history.replaceState(null, "", "#/" + active.dataset.page);
+  }, 200);
 }
+function pan() {
+  const scene = $("scene");
+  const room = document.documentElement.scrollHeight - innerHeight;
+  const progress = room > 0 ? Math.min(1, scrollY / room) : 0;
+  const shift = progress * Math.max(0, scene.offsetHeight - innerHeight);
+  scene.style.transform = `translate3d(-50%, ${-shift}px, 0)`;
+}
+function scrollToPage() {
+  const active =
+    pages.find((p) => location.hash === "#/" + p.dataset.page) ?? pages[0];
+  active.scrollIntoView();
+  pan();
+  highlight();
+}
+// Update at most once per frame while scrolling.
+let scrollQueued = false;
+addEventListener(
+  "scroll",
+  () => {
+    if (scrollQueued) return;
+    scrollQueued = true;
+    requestAnimationFrame(() => {
+      scrollQueued = false;
+      pan();
+      highlight();
+    });
+  },
+  { passive: true },
+);
+addEventListener("resize", pan);
 // Following the same link twice fires no hashchange, so scroll directly.
 function go(name) {
   if (location.hash === "#/" + name) scrollToPage();
@@ -714,8 +761,7 @@ function route() {
   $("login").hidden = open;
   $("app").hidden = !open;
   if (!open) return;
-  document.querySelector("main").inert =
-    location.hash !== "#/simulator" && (!current || busy);
+  lockPages(!current || busy);
   scrollToPage();
   $("welcome").textContent = "Demo workspace";
   $("account").textContent = "Sample data only";
@@ -723,8 +769,11 @@ function route() {
 }
 $("guestEntry").onclick = () => go("overview");
 $("home").onclick = () => {
+  clearTimeout(hashTimer);
   history.replaceState(null, "", location.pathname);
   route();
+  scrollTo({ top: 0, behavior: "instant" });
+  $("scene").style.transform = "";
 };
 $("search").onsubmit = (e) => {
   e.preventDefault();
@@ -735,7 +784,7 @@ $("search").onsubmit = (e) => {
 };
 addEventListener("hashchange", route);
 
-document.querySelectorAll("nav a").forEach((link) => {
+document.querySelectorAll('#app a[href^="#/"]').forEach((link) => {
   link.onclick = (e) => {
     e.preventDefault();
     go(link.hash.slice(2));

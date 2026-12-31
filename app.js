@@ -645,8 +645,14 @@ function staffPages(s) {
         button("conflict", "Add conflicting notice")
       : "") +
     "</section>";
+  const consent = '<label><input type="checkbox" id="opt" ' +
+    (s.students[s.student].opt ? "checked" : "") +
+    "> Opt in to reminders</label>";
   $("reminders").innerHTML = !isStaff()
-    ? staffOnly("Reminder suggestions")
+    ? '<section><h2>Reminders</h2><p>Choose whether to receive reminders for ' +
+      esc(s.students[s.student].name) +
+      '. This demo previews suggestions only. No messages are sent.</p>' +
+      consent + '</section>'
     : '<section><h2>Reminder suggestions</h2><p>Suggestions only. Staff review reminders before any contact. Select the demo student for new requests and manage opt-in below.</p><select id="student">' +
       s.students
         .map(
@@ -662,9 +668,7 @@ function staffPages(s) {
             "</option>",
         )
         .join("") +
-      '</select> <label><input type="checkbox" id="opt" ' +
-      (s.students[s.student].opt ? "checked" : "") +
-      "> Opt in to reminders</label><div>" +
+      "</select> " + consent + "<div>" +
       button("batch", "Run recommender (batch)") +
       "</div>" +
       (s.suggestions === null

@@ -530,7 +530,6 @@ function render() {
     ? ids.map((id) => "<option>" + esc(id) + "</option>").join("")
     : "<option>No tickets yet</option>";
   $("picker").value = s.selected;
-  $("ticket").toggleAttribute("data-student", !isStaff());
   $("ticket").innerHTML = ticket(s, t);
   staffPages(s);
   $("auditTitle").textContent = s.campus + " · " + s.audit.length + " events";

@@ -103,7 +103,19 @@
       /* Content */
       .content { margin-left: 284px; min-width: 0; }
       .content > header { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; width: fit-content; position: fixed; z-index: 5; top: 12px; right: 76px; max-width: calc(100% - 370px); padding: 8px 10px; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); font-size: 14px; }
-      #workspaceLink { color: var(--ink); font-weight: 700; padding: 7px 10px; border: 1px solid var(--line); border-radius: 20px; }
+      #workspaceLink {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 7px 14px;
+        border-radius: 22px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font-weight: 700;
+        text-decoration: none;
+      }
+      #workspaceLink:hover { box-shadow: inset 0 0 0 2px var(--on-accent); }
+      #workspaceLink:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
       .user { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
       .user div { min-width: 0; overflow-wrap: anywhere; }
       .user small { display: block; }

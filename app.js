@@ -350,7 +350,7 @@ function ticket(s, t) {
     html +=
       '<p class="good">Registration accepted the handoff. The original ticket and its history stay together.</p>' +
       (isStaff() ? button("as-student", "Return to student view") : "");
-  if (t.prediction) {
+  if (isStaff() && t.prediction) {
     const p = t.prediction;
     html +=
       '<details><summary>How we chose the office</summary><p class="muted">TF-IDF classifier · ' +
@@ -427,21 +427,23 @@ function ticket(s, t) {
   }
   return (
     html +
-    "<details><summary>Case history · v" +
-    t.version +
-    '</summary><ol class="history">' +
-    t.history
-      .slice(-80)
-      .map(
-        (h) =>
-          "<li><small>" +
-          new Date(h[0]).toLocaleTimeString() +
-          "</small> " +
-          esc(h[1]) +
-          "</li>",
-      )
-      .join("") +
-    "</ol></details>"
+    (isStaff()
+      ? "<details><summary>Case history · v" +
+        t.version +
+        '</summary><ol class="history">' +
+        t.history
+          .slice(-80)
+          .map(
+            (h) =>
+              "<li><small>" +
+              new Date(h[0]).toLocaleTimeString() +
+              "</small> " +
+              esc(h[1]) +
+              "</li>",
+          )
+          .join("") +
+        "</ol></details>"
+      : "")
   );
 }
 function renderOverview(s) {

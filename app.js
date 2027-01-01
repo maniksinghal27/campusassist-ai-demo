@@ -513,7 +513,8 @@ function render() {
     tourFrame();
   }
   $("campus").value = s.campus;
-  $("role").value = state.role;
+  $("workspaceLink").textContent = isStaff() ? "Student workspace →" : "Staff workspace →";
+  $("workspaceLink").href = isStaff() ? "#/overview" : "#/supervisor";
   for (let k of ["ai", "office"]) $(k).checked = s.switches[k];
   $("heading").textContent = isStaff() ? "Staff workspace" : "How can we help?";
   $("sourceWrap").hidden = !isStaff();
@@ -591,7 +592,7 @@ function staffOnly(title) {
   return (
     "<section><h2>" +
     title +
-    '</h2><p class="muted">Choose Staff workspace in the menu, then select Staff view.</p></section>'
+    '</h2><p class="muted">Open Staff workspace to review assignments.</p></section>'
   );
 }
 function staffPages(s) {
@@ -612,6 +613,14 @@ function staffPages(s) {
         )
         .join("") +
       (flags.length ? "" : '<p class="muted">No flagged assignments.</p>') +
+      '<h3>Recent requests</h3>' +
+      (s.receipts.length
+        ? s.receipts.slice(-10).reverse().map((id) => {
+            const request = s.cases[id];
+            return '<button data-act="inspect" data-id="' + esc(id) + '">' +
+              esc(id + " · " + request.owner + " · " + request.status) + '</button>';
+          }).join(" ")
+        : '<p class="muted">No requests yet.</p>') +
       (s.selected
         ? "<label>Correct ticket " +
           esc(s.selected) +
@@ -840,11 +849,6 @@ $("campus").onchange = (e) => {
   $("question").value = $("lookup").value = "";
   sync();
 };
-$("role").onchange = (e) => {
-  clearSearch();
-  state.role = e.target.value;
-  render();
-};
 $("picker").onchange = (e) => sync(null, e.target.value);
 $("refresh").onclick = () => sync();
 $("reset").hidden = server;
@@ -917,10 +921,6 @@ try {
 } catch {
   /* Browser storage can be disabled. */
 }
-$("changeView").onclick = () => {
-  $("sideSettings").open = true;
-  $("role").focus();
-};
 const themeKey = "campusassist.theme";
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
@@ -955,13 +955,14 @@ function lockPages(locked) {
         page.dataset.page,
       );
 }
+const directPages = new Set(["supervisor", "demo", "simulator", "benchmark", "health", "audit", "plan", "architecture"]);
 let hashTimer;
 function highlight() {
   if ($("app").hidden) return;
   // The current page is the last one whose top has passed mid-screen.
   const active =
-    pages.findLast((p) => p.getBoundingClientRect().top <= innerHeight / 2) ??
-    pages[0];
+    pages.findLast((p) => !p.hidden && p.getBoundingClientRect().top <= innerHeight / 2) ??
+    pages.find((p) => !p.hidden);
   // Animate a page in as soon as it enters the screen, not only once centred.
   for (const page of pages) {
     const box = page.getBoundingClientRect();
@@ -1023,6 +1024,15 @@ function route() {
   $("login").hidden = open;
   $("app").hidden = !open;
   if (!open) return;
+  const name = location.hash.slice(2);
+  const previousRole = state.role;
+  if (name === "supervisor") state.role = "Staff view";
+  for (const page of pages) {
+    page.hidden = directPages.has(name)
+      ? page.dataset.page !== name
+      : directPages.has(page.dataset.page);
+  }
+  if (current && previousRole !== state.role) render();
   if (!navigator.connection?.saveData && !current?.switches.ai) warmSearch();
   lockPages(!current || busy);
   scrollToPage();
@@ -1034,6 +1044,7 @@ $("guestEntry").onclick = () => go("overview");
 $("home").onclick = () => {
   clearSearch();
   clearTimeout(hashTimer);
+  state.role = "Student view";
   history.replaceState(null, "", location.pathname);
   route();
   scrollTo({ top: 0, behavior: "instant" });
@@ -1051,7 +1062,13 @@ addEventListener("hashchange", route);
 document.querySelectorAll('#app a[href^="#/"]').forEach((link) => {
   link.onclick = (e) => {
     e.preventDefault();
-    go(link.hash.slice(2));
+    const destination = link.hash.slice(2);
+    if (link.id === "workspaceLink" && isStaff()) {
+      clearSearch();
+      state.role = "Student view";
+      if (current) render();
+    }
+    go(destination);
   };
 });
 let lab,
